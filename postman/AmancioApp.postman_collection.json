@@ -169,6 +169,30 @@
     {
       "key": "id_mensaje_offline",
       "value": ""
+    },
+    {
+      "key": "cursos_alumna",
+      "value": ""
+    },
+    {
+      "key": "fecha_futura",
+      "value": ""
+    },
+    {
+      "key": "id_adjunto",
+      "value": ""
+    },
+    {
+      "key": "id_tarea_archivo",
+      "value": ""
+    },
+    {
+      "key": "ultimo_mensaje",
+      "value": ""
+    },
+    {
+      "key": "url_adjunto",
+      "value": ""
     }
   ],
   "item": [
@@ -5820,6 +5844,878 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Archivos, preferencias y tiempo real (v3)",
+      "description": "Endpoints de la versión 3: subir y abrir archivos, ver una tarea, contadores, preferencias de notificaciones y mensajes nuevos (?desde=). Se prepara sola.",
+      "item": [
+        {
+          "name": "Entrar (alumna)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "Esta carpeta se prepara sola: se puede ejecutar por separado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entrar (docente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username_docente}}\",\n  \"password\": \"{{password_docente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token_docente', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cursos de la alumna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cursos/mis-cursos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cursos",
+                "mis-cursos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('cursos_alumna', JSON.stringify(pm.response.json().map((c) => c.id_carga_academica)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Curso del docente con la alumna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cursos/mis-cursos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cursos",
+                "mis-cursos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_docente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const deLaAlumna = JSON.parse(pm.collectionVariables.get('cursos_alumna'));",
+                  "const curso = pm.response.json().find((c) => deLaAlumna.includes(c.id_carga_academica));",
+                  "pm.test('El docente dicta un curso de la alumna', () => pm.expect(curso).to.exist);",
+                  "pm.collectionVariables.set('id_carga', curso.id_carga_academica);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publicar tarea CON ARCHIVO (docente, multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=----CampusAVPostman"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tareas/{{id_carga}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "{{id_carga}}"
+              ]
+            },
+            "description": "multipart/form-data: campo 'datos' (el JSON como texto) y campo 'archivo'.",
+            "body": {
+              "mode": "raw",
+              "raw": "------CampusAVPostman\r\nContent-Disposition: form-data; name=\"datos\"\r\n\r\n{\"titulo\": \"Tarea con archivo (Postman)\", \"fecha_entrega\": \"{{fecha_futura}}\", \"bimestre\": 4}\r\n------CampusAVPostman\r\nContent-Disposition: form-data; name=\"archivo\"; filename=\"enunciado.txt\"\r\nContent-Type: text/plain\r\n\r\nEnunciado de prueba subido desde Postman.\r\n------CampusAVPostman--\r\n"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_docente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 7 * 24 * 3600 * 1000);",
+                  "const dos = (n) => String(n).padStart(2, '0');",
+                  "pm.collectionVariables.set('fecha_futura', `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}T23:59`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json().tarea;",
+                  "pm.test('Trae el adjunto con su enlace firmado', () => pm.expect(t.adjunto.url).to.include('/archivos/'));",
+                  "pm.collectionVariables.set('id_tarea_archivo', t.id_tarea);",
+                  "pm.collectionVariables.set('url_adjunto', t.adjunto.url);",
+                  "pm.collectionVariables.set('id_adjunto', t.adjunto.id_archivo);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir el archivo del enunciado (enlace firmado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{url_adjunto}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "{{url_adjunto}}"
+              ]
+            },
+            "description": "No usa el token de la sesión: el permiso va en ?token= dentro de la url.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es el archivo subido', () => pm.expect(pm.response.text()).to.include('Enunciado de prueba'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir un archivo con enlace inválido (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/archivos/{{id_adjunto}}?token=enlace-falso",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "archivos",
+                "{{id_adjunto}}"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "enlace-falso"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver UNA tarea (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_archivo}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_archivo}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().tarea;",
+                  "pm.test('Está pendiente y trae el enunciado', () => { pm.expect(t.estado).to.eql('PENDIENTE'); pm.expect(t.adjunto).to.not.be.null; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entregar CON ARCHIVO (alumna, multipart)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=----CampusAVPostman"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_archivo}}/entregar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_archivo}}",
+                "entregar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "------CampusAVPostman\r\nContent-Disposition: form-data; name=\"datos\"\r\n\r\n{\"comentario\": \"Entrega con archivo desde Postman\"}\r\n------CampusAVPostman\r\nContent-Disposition: form-data; name=\"archivo\"; filename=\"mi_trabajo.txt\"\r\nContent-Type: text/plain\r\n\r\nMi trabajo de prueba.\r\n------CampusAVPostman--\r\n"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver la tarea entregada (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_archivo}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_archivo}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().tarea;",
+                  "pm.test('Quedó ENTREGADA con su archivo', () => { pm.expect(t.estado).to.eql('ENTREGADA'); pm.expect(t.archivo.nombre).to.eql('mi_trabajo.txt'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entregar un tipo de archivo no permitido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=----CampusAVPostman"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_archivo}}/entregar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_archivo}}",
+                "entregar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "------CampusAVPostman\r\nContent-Disposition: form-data; name=\"datos\"\r\n\r\n{}\r\n------CampusAVPostman\r\nContent-Disposition: form-data; name=\"archivo\"; filename=\"programa.exe\"\r\nContent-Type: text/plain\r\n\r\nno permitido\r\n------CampusAVPostman--\r\n"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contadores de no leídos (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/notificaciones/contadores",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "contadores"
+              ]
+            },
+            "description": "Consulta liviana para los globos de la barra de menú.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trae los dos contadores', () => pm.expect(pm.response.json()).to.have.keys('mensajes_no_leidos', 'notificaciones_no_leidas'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver preferencias de notificaciones (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/notificaciones/preferencias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "preferencias"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Lista los tipos de aviso de su rol', () => pm.expect(pm.response.json().tipos.map((t) => t.tipo)).to.include('TAREA'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pausar notificaciones 1 hora (alumna)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notificaciones/preferencias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "preferencias"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pausar_horas\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Queda pausada', () => pm.expect(pm.response.json().pausado_hasta).to.not.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Silenciar un tipo que no existe (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notificaciones/preferencias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "preferencias"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipos_silenciados\": [\n    \"NO_EXISTE\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restablecer preferencias (alumna)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/notificaciones/preferencias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "preferencias"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pausar_horas\": 0,\n  \"silenciar_todo\": false,\n  \"tipos_silenciados\": [],\n  \"no_molestar_desde\": null,\n  \"no_molestar_hasta\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Recibe todo otra vez', () => pm.expect(pm.response.json().recibe_ahora).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conversación de la alumna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/mensajes/conversaciones",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mensajes",
+                "conversaciones"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('id_conversacion', pm.response.json()[0].id_conversacion);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver la conversación completa (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/mensajes/conversaciones/{{id_conversacion}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mensajes",
+                "conversaciones",
+                "{{id_conversacion}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const m = pm.response.json().mensajes;",
+                  "pm.collectionVariables.set('ultimo_mensaje', m.length ? m[m.length - 1].id_mensaje : 0);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solo mensajes nuevos con ?desde= (alumna)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/mensajes/conversaciones/{{id_conversacion}}?desde={{ultimo_mensaje}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "mensajes",
+                "conversaciones",
+                "{{id_conversacion}}"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{ultimo_mensaje}}"
+                }
+              ]
+            },
+            "description": "Lo usa el chat como respaldo del WebSocket: solo devuelve lo posterior a ese id.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No hay mensajes después del último', () => pm.expect(pm.response.json().mensajes).to.have.length(0));",
+                  "pm.test('Trae leidos_hasta', () => pm.expect(pm.response.json()).to.have.property('leidos_hasta'));"
                 ]
               }
             }

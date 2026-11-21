@@ -115,9 +115,9 @@ Sigue estos pasos la primera vez que descargues el proyecto:
 
    Si PowerShell no permite activar el entorno, puedes omitir la activación y usar
    `.venv\Scripts\python.exe` en lugar de `python` en los comandos siguientes.
-3. **Configura las variables de entorno:** crea un archivo `.env` en la raíz del
-   proyecto con los datos de tu MySQL. Ajusta el puerto y la contraseña a tu
-   instalación:
+3. **Configura las variables de entorno:** copia `.env.example` como `.env`
+   (`copy .env.example .env`) y ajusta los datos de tu MySQL. Lo mínimo es esto (ajusta
+   el puerto y la contraseña a tu instalación):
 
    ```dotenv
    DB_USER=root
