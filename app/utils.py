@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Funciones de ayuda que usan varios services: leer y validar los datos que
+#
+# Para modificar:
+#   Validadores que usan los services: texto, entero, numero, fecha, fecha_hora, enlace, lista,
+#   fecha_de_query. Si un dato es inválido lanzan ApiError(400, ...) solos.
+# <<< FIN GUÍA
 """Funciones de ayuda que usan varios services: leer y validar los datos que
 llegan en el JSON, convertir respuestas a JSON y manejar nombres de usuario.
 

@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Manejo de errores: toda respuesta de error sale en JSON con la forma
+#
+# Para modificar:
+#   ApiError(status, "mensaje") → responde {"detail": "mensaje"} con ese código.
+#   404/405 de Flask salen en inglés: significa que la URL o el método no existen.
+# <<< FIN GUÍA
 """Manejo de errores: toda respuesta de error sale en JSON con la forma
     {"detail": "mensaje"}
 para que la app móvil siempre lea el mensaje del mismo lugar.

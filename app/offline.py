@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Decorador @idempotente: soporte para operaciones hechas sin conexión.
+#
+# Para modificar:
+#   @idempotente: si la app reenvía la misma operación (cabecera X-Id-Operacion) no se registra dos veces.
+#   Ponlo debajo de @jwt_required en los POST que la app puede enviar sin conexión.
+# <<< FIN GUÍA
 """Decorador @idempotente: soporte para operaciones hechas sin conexión.
 
 Se pone en las rutas que la app puede enviar sin internet y reintentar después:

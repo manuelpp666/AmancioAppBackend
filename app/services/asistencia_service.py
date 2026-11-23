@@ -1,3 +1,25 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Asistencia   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [asistencia_service.py] → academico_repository.py, asistencia_repository.py,
+#     cursos_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   _resumen()  ← mi_asistencia()
+#   _estado_original()  ← registrar_lote()
+#   registrar_lote()  ← POST /asistencia/lote
+#   de_seccion()  ← GET /asistencia/seccion/<int:id_seccion>
+#   mi_asistencia()  ← GET /asistencia/mia, inicio_service._panel_alumno()
+#   resumen_de_seccion()  ← GET /asistencia/seccion/<int:id_seccion>/resumen
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas de la asistencia.
 
 El auxiliar registra la asistencia de TODA una sección en una sola operación
@@ -28,6 +50,7 @@ SE_PUEDEN_JUSTIFICAR = ("T", "F")      # tardanza y falta
 ORIGINAL_POR_DEFECTO = "F"             # J sin dato de antes = falta justificada
 
 
+# PISTA: _resumen() ← mi_asistencia()
 def _resumen(conteos: list) -> dict:
     """[{"estado": "F", "total": 2}, ...]  →  {"P": 0, "T": 0, "F": 2, "J": 0}"""
     resumen = {estado: 0 for estado in ESTADOS}
@@ -36,6 +59,8 @@ def _resumen(conteos: list) -> dict:
     return resumen
 
 
+# PISTA: _estado_original() ← registrar_lote()
+# PISTA: errores: 400 «estado_original debe ser T (tardanza) o F (falta)»
 def _estado_original(registro: dict, estado: str, anterior: dict | None):
     """Qué tenía el alumno antes de justificarse (T o F). Solo para J; si no, None."""
     if estado != JUSTIFICADA:
@@ -53,6 +78,17 @@ def _estado_original(registro: dict, estado: str, anterior: dict | None):
     return ORIGINAL_POR_DEFECTO
 
 
+# PISTA: registrar_lote() ← POST /asistencia/lote · se ve en la app: useRegistroAsistenciaViewModel.js,
+#     RegistrarAsistenciaView.jsx
+# PISTA: valida: id_seccion (entero minimo=1, maximo=2_000_000_000); fecha (fecha); registros (lista)
+# PISTA: errores: 400 «No se puede registrar asistencia de una fecha futura» · 404 «Sección no encontrada» · 400
+#     «La sección no pertenece al año escolar activo» · 400 «La sección no tiene alumnos matriculados» · 400
+#     «Cada registro debe ser un objeto con id_alumno y estado» · 400 «Estado '{estado}' no válido: usa P, T, F o
+#     J» · 400 «El alumno {id_alumno} no está matriculado en esta sección» · 400 «El alumno {id_alumno} aparece
+#     dos veces» · 400 «Falta registrar a: »
+# PISTA: usa academico_repository.seccion_por_id(), cursos_repository.alumnos_de_seccion(),
+#     asistencia_repository.de_seccion_y_fecha(), asistencia_repository.borrar_del_dia(),
+#     asistencia_repository.registrar() · guarda en la BD (commit)
 def registrar_lote(datos: dict) -> dict:
     # --- 1. Validar los datos generales ---------------------------------------
     id_seccion = entero(datos, "id_seccion", minimo=1, maximo=2_000_000_000)
@@ -101,6 +137,7 @@ def registrar_lote(datos: dict) -> dict:
         raise ApiError(400, "Falta registrar a: " + ", ".join(faltan))
 
     # --- 3. Guardar todo en una TRANSACCIÓN ------------------------------------
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         # Si ya había asistencia de ese día, se reemplaza por la nueva.
@@ -125,6 +162,10 @@ def registrar_lote(datos: dict) -> dict:
     }
 
 
+# PISTA: de_seccion() ← GET /asistencia/seccion/<int:id_seccion> · se ve en la app:
+#     useRegistroAsistenciaViewModel.js, RegistrarAsistenciaView.jsx
+# PISTA: errores: 404 «Sección no encontrada»
+# PISTA: usa academico_repository.seccion_por_id(), asistencia_repository.de_seccion_y_fecha()
 def de_seccion(id_seccion: int, dia=None) -> dict:
     """Asistencia registrada de una sección en un día (por defecto, hoy)."""
     dia = dia or date.today()
@@ -140,6 +181,9 @@ def de_seccion(id_seccion: int, dia=None) -> dict:
     }
 
 
+# PISTA: mi_asistencia() ← GET /asistencia/mia, inicio_service._panel_alumno() · se ve en la app:
+#     MiAsistenciaView.jsx
+# PISTA: usa asistencia_repository.de_matricula(), asistencia_repository.resumen_de_matricula()
 def mi_asistencia(usuario: dict) -> dict:
     """Historial del alumno en el año activo, con el total de cada estado."""
     matricula = cursos_service.matricula_actual(usuario["id"])
@@ -151,6 +195,11 @@ def mi_asistencia(usuario: dict) -> dict:
     }
 
 
+# PISTA: resumen_de_seccion() ← GET /asistencia/seccion/<int:id_seccion>/resumen · se ve en la app:
+#     ReporteAsistenciaView.jsx, useRegistroAsistenciaViewModel.js, RegistrarAsistenciaView.jsx, ConductaView.jsx
+# PISTA: errores: 400 «Indica ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD» · 400 «'desde' no puede ser mayor que 'hasta'»
+#     · 404 «Sección no encontrada»
+# PISTA: usa academico_repository.seccion_por_id(), asistencia_repository.resumen_por_alumno()
 def resumen_de_seccion(id_seccion: int, desde, hasta) -> dict:
     """Reporte de asistencia de una sección entre dos fechas: por cada alumno, cuántos
     P, T, F y J tiene y su porcentaje de asistencia ((P + T) / días registrados)."""

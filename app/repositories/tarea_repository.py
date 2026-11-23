@@ -1,3 +1,35 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Aula virtual · Tareas   ·   Capa: REPOSITORY · solo SQL contra MySQL (SELECT / INSERT / UPDATE /
+#     DELETE)
+# Cadena: services → [tarea_repository.py] → MySQL
+# Tablas que toca: alumno, entrega_tarea, matricula, tarea
+#
+# Funciones (operación · tablas ← quién la llama):
+#   buscar()  SELECT · tarea  ← tarea_service._buscar_tarea(), tarea_service.publicar()
+#   buscar_para_alumno()  SELECT · tarea, entrega_tarea  ← tarea_service.obtener()
+#   listar_para_docente()  SELECT · entrega_tarea, tarea  ← tarea_service.listar()
+#   listar_para_alumno()  SELECT · tarea, entrega_tarea  ← tarea_service.listar()
+#   crear()  INSERT · tarea  ← tarea_service.publicar()
+#   contar_entregas()  SELECT · entrega_tarea  ← tarea_service.eliminar()
+#   eliminar()  DELETE · tarea  ← tarea_service.eliminar()
+#   buscar_entrega()  SELECT · entrega_tarea  ← tarea_service.calificar()
+#   entrega_de_alumno()  SELECT · entrega_tarea  ← tarea_service.entregar()
+#   crear_entrega()  INSERT · entrega_tarea  ← tarea_service.entregar()
+#   actualizar_entrega()  UPDATE · entrega_tarea  ← tarea_service.entregar()
+#   entregas_de_tarea()  SELECT · matricula, alumno, entrega_tarea  ← tarea_service.entregas()
+#   calificar()  UPDATE · entrega_tarea  ← tarea_service.calificar()
+#
+# Para modificar:
+#   • Mostrar un dato más en la app → agrégalo al SELECT (con alias: AS nombre_en_json). Lo que sale aquí es el
+#       JSON.
+#   • Dato de otra tabla → JOIN (o LEFT JOIN si puede no existir) y su columna en el SELECT.
+#   • Columna nueva → ALTER TABLE (o database/schema.sql + COLUMNAS_NUEVAS en app/migraciones.py),
+#     luego agrégala al INSERT (columna + %s + valor en la tupla) y al SELECT.
+#   • Ordenar → ORDER BY campo DESC.  Filtrar → AND campo = %s (+ valor en la tupla). Nunca pegues texto en el
+#       SQL.
+#   • Tupla de un solo valor: (valor,)  ← la coma es obligatoria.
+#   • consultar_uno → dict o None · consultar_todos → lista · insertar → id nuevo · ejecutar → filas afectadas.
+# <<< FIN GUÍA
 """Consultas SQL de tareas (`tarea`) y entregas (`entrega_tarea`).
 
 tarea.fecha_entrega          = fecha límite para entregar
@@ -27,6 +59,7 @@ _UNIR_ARCHIVO_ENTREGA = "LEFT JOIN archivo arc ON arc.id_archivo = e.id_archivo"
 
 # --- Tareas ---------------------------------------------------------------------
 
+# PISTA: buscar() · SELECT en tarea ← tarea_service._buscar_tarea(), tarea_service.publicar()
 def buscar(id_tarea: int):
     return consultar_uno(f"""
         SELECT {_COLUMNAS_TAREA} FROM tarea t {_UNIR_ADJUNTO}
@@ -34,6 +67,7 @@ def buscar(id_tarea: int):
     """, (id_tarea,))
 
 
+# PISTA: buscar_para_alumno() · SELECT en tarea, entrega_tarea ← tarea_service.obtener()
 def buscar_para_alumno(id_tarea: int, id_alumno: int):
     """Tarea con la entrega de ESE alumno (NULL si no entregó)."""
     return consultar_uno(f"""
@@ -46,6 +80,7 @@ def buscar_para_alumno(id_tarea: int, id_alumno: int):
     """, (id_alumno, id_tarea))
 
 
+# PISTA: listar_para_docente() · SELECT en entrega_tarea, tarea ← tarea_service.listar()
 def listar_para_docente(id_carga: int) -> list:
     """Tareas del curso con cuántas entregas tiene cada una y cuántas ya calificó.
     COUNT(calificacion) solo cuenta las que NO son NULL."""
@@ -60,6 +95,7 @@ def listar_para_docente(id_carga: int) -> list:
     """, (id_carga,))
 
 
+# PISTA: listar_para_alumno() · SELECT en tarea, entrega_tarea ← tarea_service.listar()
 def listar_para_alumno(id_carga: int, id_alumno: int) -> list:
     """Tareas del curso con la entrega de ESE alumno (NULL si no entregó)."""
     return consultar_todos(f"""
@@ -73,6 +109,7 @@ def listar_para_alumno(id_carga: int, id_alumno: int) -> list:
     """, (id_alumno, id_carga))
 
 
+# PISTA: crear() · INSERT en tarea ← tarea_service.publicar()
 def crear(id_carga: int, titulo: str, descripcion, fecha_entrega, bimestre: int, archivo_url,
           id_archivo=None) -> int:
     return insertar("""
@@ -82,17 +119,20 @@ def crear(id_carga: int, titulo: str, descripcion, fecha_entrega, bimestre: int,
     """, (id_carga, titulo, descripcion, fecha_entrega, bimestre, archivo_url, id_archivo))
 
 
+# PISTA: contar_entregas() · SELECT en entrega_tarea ← tarea_service.eliminar()
 def contar_entregas(id_tarea: int) -> int:
     fila = consultar_uno("SELECT COUNT(*) AS total FROM entrega_tarea WHERE id_tarea = %s", (id_tarea,))
     return fila["total"]
 
 
+# PISTA: eliminar() · DELETE en tarea ← tarea_service.eliminar()
 def eliminar(id_tarea: int) -> int:
     return ejecutar("DELETE FROM tarea WHERE id_tarea = %s", (id_tarea,))
 
 
 # --- Entregas -------------------------------------------------------------------
 
+# PISTA: buscar_entrega() · SELECT en entrega_tarea ← tarea_service.calificar()
 def buscar_entrega(id_entrega: int):
     return consultar_uno("""
         SELECT id_entrega, id_tarea, id_alumno, archivo_url, id_archivo, fecha_envio, calificacion
@@ -101,6 +141,7 @@ def buscar_entrega(id_entrega: int):
     """, (id_entrega,))
 
 
+# PISTA: entrega_de_alumno() · SELECT en entrega_tarea ← tarea_service.entregar()
 def entrega_de_alumno(id_tarea: int, id_alumno: int):
     """La entrega de un alumno para una tarea, o None si aún no entregó."""
     return consultar_uno("""
@@ -110,6 +151,7 @@ def entrega_de_alumno(id_tarea: int, id_alumno: int):
     """, (id_tarea, id_alumno))
 
 
+# PISTA: crear_entrega() · INSERT en entrega_tarea ← tarea_service.entregar()
 def crear_entrega(id_tarea: int, id_alumno: int, archivo_url, comentario, id_archivo=None) -> int:
     return insertar("""
         INSERT INTO entrega_tarea (id_tarea, id_alumno, archivo_url, id_archivo, comentario_alumno, fecha_envio)
@@ -117,6 +159,7 @@ def crear_entrega(id_tarea: int, id_alumno: int, archivo_url, comentario, id_arc
     """, (id_tarea, id_alumno, archivo_url, id_archivo, comentario))
 
 
+# PISTA: actualizar_entrega() · UPDATE en entrega_tarea ← tarea_service.entregar()
 def actualizar_entrega(id_entrega: int, archivo_url, comentario, id_archivo=None) -> int:
     """Vuelve a entregar: reemplaza el enlace, el archivo y el comentario, con la fecha de ahora."""
     return ejecutar("""
@@ -126,6 +169,7 @@ def actualizar_entrega(id_entrega: int, archivo_url, comentario, id_archivo=None
     """, (archivo_url, id_archivo, comentario, id_entrega))
 
 
+# PISTA: entregas_de_tarea() · SELECT en matricula, alumno, entrega_tarea ← tarea_service.entregas()
 def entregas_de_tarea(id_tarea: int, id_seccion: int, id_anio: str) -> list:
     """Todos los alumnos de la sección con su entrega (NULL si no entregaron)."""
     return consultar_todos(f"""
@@ -139,6 +183,7 @@ def entregas_de_tarea(id_tarea: int, id_seccion: int, id_anio: str) -> list:
     """, (id_tarea, id_seccion, id_anio))
 
 
+# PISTA: calificar() · UPDATE en entrega_tarea ← tarea_service.calificar()
 def calificar(id_entrega: int, calificacion: float, observacion) -> int:
     return ejecutar("""
         UPDATE entrega_tarea

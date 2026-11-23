@@ -1,3 +1,27 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Archivos subidos   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [archivo_service.py] → archivo_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   _extension()  ← guardar()
+#   _tamano()  ← guardar()
+#   guardar()  ← tarea_service.publicar(), tarea_service.entregar()
+#   borrar_del_disco()  ← tarea_service.publicar(), tarea_service.entregar(), guardar(), eliminar()
+#   eliminar()  ← tarea_service.eliminar(), tarea_service.entregar()
+#   firmar()  ← url()
+#   url()  ← anidar()
+#   anidar()  ← tarea_service._con_archivos(), app/repositories/tarea_repository.py
+#   para_abrir()  ← GET /archivos/<int:id_archivo>
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Archivos subidos: PDF, Word, Excel, PowerPoint, imágenes...
 
 Cómo funciona:
@@ -61,10 +85,12 @@ _SE_VEN_EN_NAVEGADOR = ("application/pdf", "image/", "text/plain")
 
 # --- Guardar ----------------------------------------------------------------------
 
+# PISTA: _extension() ← guardar()
 def _extension(nombre: str) -> str:
     return os.path.splitext(nombre or "")[1].lower()
 
 
+# PISTA: _tamano() ← guardar()
 def _tamano(subido: FileStorage) -> int:
     """Bytes del archivo (se va al final del contenido y se vuelve al inicio)."""
     subido.stream.seek(0, os.SEEK_END)
@@ -73,6 +99,10 @@ def _tamano(subido: FileStorage) -> int:
     return tamano
 
 
+# PISTA: guardar() ← tarea_service.publicar(), tarea_service.entregar()
+# PISTA: errores: 400 «El archivo no tiene nombre» · 400 «Tipo de archivo no permitido. Se aceptan: {permitidos}»
+#     · 400 «El archivo está vacío» · 413 «El archivo es demasiado grande: máximo {config.MAX_ARCHIVO_MB} MB»
+# PISTA: usa archivo_repository.crear()
 def guardar(subido: FileStorage, id_usuario: int) -> dict:
     """Valida y guarda un archivo. NO hace commit: va en la transacción de quien lo llama.
 
@@ -105,6 +135,7 @@ def guardar(subido: FileStorage, id_usuario: int) -> dict:
     return {"id_archivo": id_archivo, "ruta": ruta}
 
 
+# PISTA: borrar_del_disco() ← tarea_service.publicar(), tarea_service.entregar(), guardar(), eliminar()
 def borrar_del_disco(ruta: str | None) -> None:
     """Borra un archivo de la carpeta (si no existe, no pasa nada)."""
     if not ruta:
@@ -117,6 +148,8 @@ def borrar_del_disco(ruta: str | None) -> None:
         log.warning("No se pudo borrar el archivo %s: %s", ruta, error)
 
 
+# PISTA: eliminar() ← tarea_service.eliminar(), tarea_service.entregar()
+# PISTA: usa archivo_repository.buscar(), archivo_repository.eliminar() · guarda en la BD (commit)
 def eliminar(id_archivo: int | None) -> None:
     """Borra un archivo (fila y disco). Se usa DESPUÉS del commit, al reemplazarlo.
     Nunca lanza errores: si falla, solo queda un archivo sin usar."""
@@ -135,6 +168,7 @@ def eliminar(id_archivo: int | None) -> None:
 
 # --- Enlaces para abrir un archivo ---------------------------------------------------
 
+# PISTA: firmar() ← url()
 def firmar(id_archivo: int) -> str:
     """Token que permite abrir ESE archivo durante HORAS_ENLACE_ARCHIVO horas."""
     vence = datetime.now(timezone.utc) + timedelta(hours=config.HORAS_ENLACE_ARCHIVO)
@@ -142,11 +176,13 @@ def firmar(id_archivo: int) -> str:
                       algorithm=config.JWT_ALGORITHM)
 
 
+# PISTA: url() ← anidar()
 def url(id_archivo: int) -> str:
     """Ruta para abrir el archivo (la app le antepone la dirección del servidor)."""
     return f"/archivos/{id_archivo}?token={firmar(id_archivo)}"
 
 
+# PISTA: anidar() ← tarea_service._con_archivos(), app/repositories/tarea_repository.py
 def anidar(fila: dict, prefijo: str = "archivo_", clave: str = "archivo") -> dict:
     """Junta las columnas del archivo que trae una consulta en un solo objeto.
 
@@ -165,6 +201,10 @@ def anidar(fila: dict, prefijo: str = "archivo_", clave: str = "archivo") -> dic
     return fila
 
 
+# PISTA: para_abrir() ← GET /archivos/<int:id_archivo>
+# PISTA: errores: 401 «Falta el token del enlace» · 401 «El enlace venció: vuelve a abrir la tarea para obtener
+#     uno nuevo» · 401 «Enlace inválido» · 401 «Enlace inválido» · 404 «Archivo no encontrado»
+# PISTA: usa archivo_repository.buscar()
 def para_abrir(id_archivo: int, token: str | None) -> dict:
     """Comprueba el token del enlace y devuelve lo necesario para enviar el archivo."""
     if not token:

@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Actualizar una base de datos que YA existe a la versión actual del código.
+#
+# Para modificar:
+#   Columna nueva en una BD que ya existe: agrégala a COLUMNAS_NUEVAS (tabla, columna, definición)
+#   y también a database/schema.sql. Se aplica sola al iniciar run.py.
+# <<< FIN GUÍA
 """Actualizar una base de datos que YA existe a la versión actual del código.
 
 database/schema.sql usa CREATE TABLE IF NOT EXISTS: crea las tablas NUEVAS, pero

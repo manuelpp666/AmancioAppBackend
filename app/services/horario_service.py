@@ -1,3 +1,19 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Horario   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores (400/403/404/409)
+#     y guarda
+# Cadena: routes → [horario_service.py] → horario_repository.py, perfil_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   mi_horario()  ← GET /horario/mi-horario, inicio_service._clases_de_hoy()
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas del horario escolar: el alumno ve el de su sección y el docente el
 de sus cursos, ordenado por día y hora."""
 from app.errors import ApiError
@@ -8,6 +24,11 @@ from app.utils import hora_texto
 DIAS = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes"}
 
 
+# PISTA: mi_horario() ← GET /horario/mi-horario, inicio_service._clases_de_hoy() · se ve en la app:
+#     HorarioView.jsx
+# PISTA: errores: 404 «Datos de docente no encontrados»
+# PISTA: usa horario_repository.de_seccion(), perfil_repository.docente_por_usuario(),
+#     horario_repository.de_docente(), horario_repository.recesos()
 def mi_horario(usuario: dict) -> dict:
     anio = academico_service.anio_activo()
 

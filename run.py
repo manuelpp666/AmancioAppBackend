@@ -1,3 +1,9 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Punto de entrada del servidor.
+#
+# Para modificar:
+#   Arranca el servidor: python run.py → http://localhost:5000 (se reinicia solo al guardar un .py).
+# <<< FIN GUÍA
 """Punto de entrada del servidor.
 
 En la PC:     python run.py          (servidor de desarrollo en el puerto 5000,

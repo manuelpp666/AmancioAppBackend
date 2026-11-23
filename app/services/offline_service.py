@@ -1,3 +1,22 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Modo sin conexión   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [offline_service.py] → operacion_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   validar_id()  ← app/offline.py, consultar()
+#   respuesta_previa()  ← app/offline.py
+#   registrar()  ← app/offline.py
+#   consultar()  ← GET /offline/operaciones/<id_operacion>
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas de las operaciones hechas sin conexión (idempotencia).
 
 Problema: sin internet, la app guarda la operación (entregar una tarea, enviar un
@@ -22,12 +41,17 @@ from app.repositories import operacion_repository
 FORMATO_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
+# PISTA: validar_id() ← app/offline.py, consultar()
+# PISTA: errores: 400 «X-Id-Operacion debe tener de 8 a 64 letras, números, '-' o '_'»
 def validar_id(id_operacion: str) -> str:
     if not FORMATO_ID.match(id_operacion):
         raise ApiError(400, "X-Id-Operacion debe tener de 8 a 64 letras, números, '-' o '_'")
     return id_operacion
 
 
+# PISTA: respuesta_previa() ← app/offline.py
+# PISTA: errores: 409 «Ese id de operación ya fue usado por otro usuario»
+# PISTA: usa operacion_repository.buscar()
 def respuesta_previa(usuario: dict, id_operacion: str):
     """La operación ya procesada con ese id, o None si es nueva.
     409 si ese id lo usó otro usuario (los ids deben ser únicos)."""
@@ -37,8 +61,11 @@ def respuesta_previa(usuario: dict, id_operacion: str):
     return previa
 
 
+# PISTA: registrar() ← app/offline.py
+# PISTA: usa operacion_repository.guardar() · guarda en la BD (commit)
 def registrar(usuario: dict, id_operacion: str, metodo: str, ruta: str, codigo: int, respuesta: str) -> None:
     """Guarda la respuesta de una operación que salió bien (en su propia transacción)."""
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         operacion_repository.guardar(id_operacion, usuario["id"], metodo, ruta, codigo, respuesta)
@@ -50,6 +77,9 @@ def registrar(usuario: dict, id_operacion: str, metodo: str, ruta: str, codigo: 
         raise
 
 
+# PISTA: consultar() ← GET /offline/operaciones/<id_operacion>
+# PISTA: errores: 404 «Esa operación no se ha procesado» · 403 «Esa operación no es tuya»
+# PISTA: usa operacion_repository.buscar()
 def consultar(usuario: dict, id_operacion: str) -> dict:
     """¿Se procesó esta operación? Para que la app sepa si debe reenviarla."""
     previa = operacion_repository.buscar(validar_id(id_operacion))

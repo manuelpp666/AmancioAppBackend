@@ -1,3 +1,9 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Pruebas automáticas que NO necesitan base de datos: JWT, errores y utilidades.
+#
+# Para modificar:
+#   Pruebas automáticas: .venv\Scripts\python.exe -m unittest discover -s tests -v
+# <<< FIN GUÍA
 """Pruebas automáticas que NO necesitan base de datos: JWT, errores y utilidades.
 
 Ejecutar:  python -m unittest discover -s tests -v

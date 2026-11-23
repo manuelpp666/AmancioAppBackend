@@ -1,3 +1,22 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Inicio (panel por rol)   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [inicio_service.py] → cita_repository.py, inicio_repository.py, mensaje_repository.py,
+#     notificacion_repository.py, perfil_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   _clases_de_hoy()  ← panel(), _panel_alumno()
+#   panel()  ← GET /inicio
+#   _panel_alumno()  ← panel()
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Panel de inicio: la primera pantalla de la app, distinta para cada rol.
 
 Junta en una sola respuesta lo más importante del día, reutilizando lo que ya
@@ -21,6 +40,7 @@ from app.services import (academico_service, asistencia_service, conducta_servic
                           cursos_service, horario_service)
 
 
+# PISTA: _clases_de_hoy() ← panel(), _panel_alumno()
 def _clases_de_hoy(usuario: dict) -> list:
     """Los bloques del horario de hoy (lunes a viernes; el fin de semana, ninguno)."""
     dia = date.today().isoweekday()          # 1 = lunes ... 7 = domingo
@@ -29,6 +49,13 @@ def _clases_de_hoy(usuario: dict) -> list:
     return horario_service.mi_horario(usuario)["dias"][dia - 1]["bloques"]
 
 
+# PISTA: panel() ← GET /inicio · se ve en la app: InicioView.jsx
+# PISTA: errores: 404 «Datos de {rol.lower()} no encontrados»
+# PISTA: usa perfil_repository.ficha(), mensaje_repository.no_leidos_total(),
+#     notificacion_repository.contar_no_leidas(), inicio_repository.entregas_por_calificar(),
+#     inicio_repository.proximas_clases_de_docente(), inicio_repository.secciones_sin_asistencia(),
+#     inicio_repository.reportes_del_dia(), cita_repository.pendientes(), cita_repository.del_dia(),
+#     inicio_repository.totales()
 def panel(usuario: dict) -> dict:
     anio = academico_service.anio_activo()["id_anio_escolar"]
     rol = usuario["rol"]
@@ -69,6 +96,9 @@ def panel(usuario: dict) -> dict:
     return respuesta
 
 
+# PISTA: _panel_alumno() ← panel()
+# PISTA: usa inicio_repository.proximas_tareas(), inicio_repository.ultimas_notas(),
+#     cita_repository.activa_de_alumno(), inicio_repository.proximas_clases_de_seccion()
 def _panel_alumno(usuario: dict, ficha: dict, anio: str) -> dict:
     matricula = cursos_service.matricula_actual(usuario["id"])
     if matricula is None or matricula["id_seccion"] is None:

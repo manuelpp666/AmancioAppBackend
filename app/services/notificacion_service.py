@@ -1,3 +1,36 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Notificaciones (avisos)   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [notificacion_service.py] → dispositivo_repository.py, mensaje_repository.py,
+#     notificacion_repository.py, preferencia_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   notificar()  ← mensaje_service._guardar_mensaje(), notificar_seccion(), notificar_alumno()
+#   notificar_seccion()  ← clase_service.crear(), nota_service.cerrar_bimestre(), tarea_service.publicar()
+#   notificar_alumno()  ← cita_service.programar(), cita_service.cancelar(),
+#       conducta_service.registrar_reporte(), tarea_service.calificar()
+#   enviar_pendientes()  ← app/__init__.py
+#   mis_notificaciones()  ← GET /notificaciones
+#   contadores()  ← GET /notificaciones/contadores
+#   marcar_leida()  ← PATCH /notificaciones/<int:id_notificacion>/leida
+#   marcar_todas()  ← PATCH /notificaciones/leer-todas
+#   _minutos()  ← _en_no_molestar()
+#   _en_no_molestar()  ← _recibe_push()
+#   _recibe_push()  ← _quienes_reciben(), preferencias()
+#   _tipos_silenciados()  ← _recibe_push(), preferencias(), guardar_preferencias()
+#   _quienes_reciben()  ← enviar_pendientes()
+#   preferencias()  ← GET /notificaciones/preferencias, guardar_preferencias()
+#   _hora()  ← guardar_preferencias()
+#   guardar_preferencias()  ← PUT /notificaciones/preferencias
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas de las notificaciones.
 
 Cómo se crea una notificación:
@@ -60,6 +93,8 @@ MAXIMO_PAUSA_HORAS = 24 * 7
 
 # --- Crear notificaciones (las usan los otros services) --------------------------
 
+# PISTA: notificar() ← mensaje_service._guardar_mensaje(), notificar_seccion(), notificar_alumno()
+# PISTA: usa notificacion_repository.crear()
 def notificar(id_usuarios: list, tipo: str, titulo: str, mensaje: str, id_referencia=None) -> int:
     """Guarda la misma notificación para varios usuarios. NO hace commit: va dentro de la
     transacción del service que la llama. Devuelve cuántas creó.
@@ -85,6 +120,8 @@ def notificar(id_usuarios: list, tipo: str, titulo: str, mensaje: str, id_refere
     return len(ids_notificacion)
 
 
+# PISTA: notificar_seccion() ← clase_service.crear(), nota_service.cerrar_bimestre(), tarea_service.publicar()
+# PISTA: usa notificacion_repository.usuarios_de_seccion()
 def notificar_seccion(carga: dict, tipo: str, titulo: str, mensaje: str, id_referencia=None) -> int:
     """Avisa a todos los alumnos de la sección de un curso."""
     try:
@@ -95,6 +132,9 @@ def notificar_seccion(carga: dict, tipo: str, titulo: str, mensaje: str, id_refe
     return notificar(alumnos, tipo, titulo, mensaje, id_referencia)
 
 
+# PISTA: notificar_alumno() ← cita_service.programar(), cita_service.cancelar(),
+#     conducta_service.registrar_reporte(), tarea_service.calificar()
+# PISTA: usa notificacion_repository.usuario_de_alumno()
 def notificar_alumno(id_alumno: int, tipo: str, titulo: str, mensaje: str, id_referencia=None) -> int:
     """Avisa al usuario de un alumno."""
     try:
@@ -105,6 +145,8 @@ def notificar_alumno(id_alumno: int, tipo: str, titulo: str, mensaje: str, id_re
     return notificar([id_usuario], tipo, titulo, mensaje, id_referencia)
 
 
+# PISTA: enviar_pendientes() ← app/__init__.py
+# PISTA: usa dispositivo_repository.dispositivos_activos()
 def enviar_pendientes() -> None:
     """Envía los avisos anotados durante la petición (ya se hizo el commit), por dos vías:
 
@@ -151,6 +193,8 @@ def enviar_pendientes() -> None:
 
 # --- Bandeja del usuario -----------------------------------------------------------
 
+# PISTA: mis_notificaciones() ← GET /notificaciones · se ve en la app: NotificacionesView.jsx
+# PISTA: usa notificacion_repository.contar_no_leidas(), notificacion_repository.de_usuario()
 def mis_notificaciones(usuario: dict, solo_no_leidas: bool = False) -> dict:
     return {
         "no_leidas": notificacion_repository.contar_no_leidas(usuario["id"]),
@@ -158,6 +202,8 @@ def mis_notificaciones(usuario: dict, solo_no_leidas: bool = False) -> dict:
     }
 
 
+# PISTA: contadores() ← GET /notificaciones/contadores · se ve en la app: SesionContext.jsx
+# PISTA: usa mensaje_repository.no_leidos_total(), notificacion_repository.contar_no_leidas()
 def contadores(usuario: dict) -> dict:
     """Mensajes y avisos sin leer (consulta liviana, para los globos de la barra de menú)."""
     return {
@@ -166,6 +212,10 @@ def contadores(usuario: dict) -> dict:
     }
 
 
+# PISTA: marcar_leida() ← PATCH /notificaciones/<int:id_notificacion>/leida · se ve en la app:
+#     abrirNotificacion.js, NotificacionesView.jsx
+# PISTA: errores: 404 «Notificación no encontrada» · 403 «Esa notificación no es tuya»
+# PISTA: usa notificacion_repository.buscar(), notificacion_repository.marcar_leida() · guarda en la BD (commit)
 def marcar_leida(usuario: dict, id_notificacion: int) -> dict:
     notificacion = notificacion_repository.buscar(id_notificacion)
     if notificacion is None:
@@ -173,6 +223,7 @@ def marcar_leida(usuario: dict, id_notificacion: int) -> dict:
     if notificacion["id_usuario"] != usuario["id"]:
         raise ApiError(403, "Esa notificación no es tuya")
 
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         notificacion_repository.marcar_leida(id_notificacion)
@@ -183,7 +234,10 @@ def marcar_leida(usuario: dict, id_notificacion: int) -> dict:
     return {"message": "Notificación leída"}
 
 
+# PISTA: marcar_todas() ← PATCH /notificaciones/leer-todas · se ve en la app: NotificacionesView.jsx
+# PISTA: usa notificacion_repository.marcar_todas() · guarda en la BD (commit)
 def marcar_todas(usuario: dict) -> dict:
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         marcadas = notificacion_repository.marcar_todas(usuario["id"])
@@ -201,6 +255,7 @@ def marcar_todas(usuario: dict) -> dict:
 #   tipos_silenciados     los tipos que el usuario apagó (ej. CLASE y MENSAJE)
 #   no_molestar           todos los días entre "desde" y "hasta" (ej. 22:00 a 07:00)
 
+# PISTA: _minutos() ← _en_no_molestar()
 def _minutos(valor) -> int | None:
     """Hora de MySQL (timedelta) o time → minutos desde las 00:00."""
     if valor is None:
@@ -210,6 +265,7 @@ def _minutos(valor) -> int | None:
     return valor.hour * 60 + valor.minute
 
 
+# PISTA: _en_no_molestar() ← _recibe_push()
 def _en_no_molestar(pref: dict, ahora: datetime) -> bool:
     desde, hasta = _minutos(pref.get("no_molestar_desde")), _minutos(pref.get("no_molestar_hasta"))
     if desde is None or hasta is None or desde == hasta:
@@ -220,6 +276,7 @@ def _en_no_molestar(pref: dict, ahora: datetime) -> bool:
     return actual >= desde or actual < hasta  # cruza la medianoche, ej. 22:00 a 07:00
 
 
+# PISTA: _recibe_push() ← _quienes_reciben(), preferencias()
 def _recibe_push(pref: dict | None, tipo: str, ahora: datetime) -> bool:
     """¿Le llega al celular una notificación de este tipo, ahora? (sin fila = recibe todo)."""
     if pref is None:
@@ -233,12 +290,15 @@ def _recibe_push(pref: dict | None, tipo: str, ahora: datetime) -> bool:
     return not _en_no_molestar(pref, ahora)
 
 
+# PISTA: _tipos_silenciados() ← _recibe_push(), preferencias(), guardar_preferencias()
 def _tipos_silenciados(pref: dict | None) -> set:
     if not pref or not pref["tipos_silenciados"]:
         return set()
     return {t for t in pref["tipos_silenciados"].split(",") if t}
 
 
+# PISTA: _quienes_reciben() ← enviar_pendientes()
+# PISTA: usa preferencia_repository.de_usuarios()
 def _quienes_reciben(id_usuarios: list, tipo: str) -> set:
     """De esos usuarios, los que SÍ reciben el push de este tipo ahora."""
     preferencias = {p["id_usuario"]: p for p in preferencia_repository.de_usuarios(id_usuarios)}
@@ -246,6 +306,9 @@ def _quienes_reciben(id_usuarios: list, tipo: str) -> set:
     return {i for i in id_usuarios if _recibe_push(preferencias.get(i), tipo, ahora)}
 
 
+# PISTA: preferencias() ← GET /notificaciones/preferencias, guardar_preferencias() · se ve en la app:
+#     AjustesNotificacionesView.jsx
+# PISTA: usa preferencia_repository.buscar()
 def preferencias(usuario: dict) -> dict:
     """Las preferencias del usuario, con los tipos de aviso que le pueden llegar según su rol."""
     pref = preferencia_repository.buscar(usuario["id"])
@@ -267,6 +330,8 @@ def preferencias(usuario: dict) -> dict:
     }
 
 
+# PISTA: _hora() ← guardar_preferencias()
+# PISTA: errores: 400 «El campo '{campo}' debe tener el formato HH:MM (24 horas)»
 def _hora(datos: dict, campo: str):
     """Lee una hora "HH:MM" (o null). Devuelve time o None."""
     valor = datos.get(campo)
@@ -279,6 +344,12 @@ def _hora(datos: dict, campo: str):
         raise ApiError(400, f"El campo '{campo}' debe tener el formato HH:MM (24 horas)")
 
 
+# PISTA: guardar_preferencias() ← PUT /notificaciones/preferencias · se ve en la app:
+#     AjustesNotificacionesView.jsx
+# PISTA: errores: 400 «El campo 'silenciar_todo' debe ser true o false» · 400 «tipos_silenciados debe ser una
+#     lista con: » · 400 «Indica las dos horas del horario 'no molestar' (o ninguna)» · 400 «La hora de inicio y
+#     la de fin no pueden ser iguales» · 400 «pausar_horas debe ser un número entre 0 y {MAXIMO_PAUSA_HORAS}»
+# PISTA: usa preferencia_repository.buscar(), preferencia_repository.guardar() · guarda en la BD (commit)
 def guardar_preferencias(usuario: dict, datos: dict) -> dict:
     """Guarda las preferencias. Todos los campos son opcionales: lo que no se envía
     se queda como estaba.
@@ -324,6 +395,7 @@ def guardar_preferencias(usuario: dict, datos: dict) -> dict:
     # Se guardan en el orden de TIPOS para que siempre se vea igual.
     tipos_texto = ",".join(t for t in TIPOS if t in tipos)
 
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         preferencia_repository.guardar(usuario["id"], silenciar_todo, pausado_hasta, tipos_texto, desde, hasta)

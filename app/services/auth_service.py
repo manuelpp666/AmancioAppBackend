@@ -1,3 +1,21 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Sesión (login)   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [auth_service.py] → dispositivo_repository.py, usuario_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   login()  ← POST /usuarios/login
+#   mis_permisos()  ← GET /usuarios/mis-permisos
+#   logout()  ← POST /usuarios/logout
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas del inicio de sesión, los permisos y el cierre de sesión."""
 import json
 
@@ -9,6 +27,10 @@ from app.security import verify_password
 from app.utils import texto
 
 
+# PISTA: login() ← POST /usuarios/login · se ve en la app: SesionContext.jsx, LoginView.jsx
+# PISTA: valida: username (texto minimo=3, maximo=50); password (texto minimo=1, maximo=200, strip=False)
+# PISTA: errores: 401 «Credenciales inválidas» · 403 «Cuenta desactivada»
+# PISTA: usa usuario_repository.buscar_por_username()
 def login(datos: dict) -> dict:
     # 1. Validar lo que llegó.
     username = texto(datos, "username", minimo=3, maximo=50)
@@ -37,6 +59,9 @@ def login(datos: dict) -> dict:
     }
 
 
+# PISTA: mis_permisos() ← GET /usuarios/mis-permisos
+# PISTA: errores: 401 «La cuenta ya no existe»
+# PISTA: usa usuario_repository.buscar_por_id(), usuario_repository.permisos_de_admin()
 def mis_permisos(usuario: dict) -> dict:
     """Rol y permisos actuales, leídos de la base (por si cambiaron tras el login)."""
     user = usuario_repository.buscar_por_id(usuario["id"])
@@ -52,11 +77,15 @@ def mis_permisos(usuario: dict) -> dict:
             "debe_cambiar_password": bool(user["debe_cambiar_password"])}
 
 
+# PISTA: logout() ← POST /usuarios/logout · se ve en la app: MenuMas.jsx, SesionContext.jsx,
+#     CambiarPasswordView.jsx, PerfilView.jsx
+# PISTA: usa dispositivo_repository.desactivar() · guarda en la BD (commit)
 def logout(usuario: dict, datos: dict) -> dict:
     """El JWT no se puede borrar en el servidor (la app lo elimina del celular).
     Si la app envía el token de su dispositivo, se deja de enviarle notificaciones."""
     token_dispositivo = (datos.get("token_dispositivo") or "").strip()
     if token_dispositivo:
+        # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
         db = get_db()
         try:
             dispositivo_repository.desactivar(token_dispositivo, usuario["id"])

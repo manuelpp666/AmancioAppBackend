@@ -1,3 +1,38 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Mensajería   ·   Capa: REPOSITORY · solo SQL contra MySQL (SELECT / INSERT / UPDATE / DELETE)
+# Cadena: services → [mensaje_repository.py] → MySQL
+# Tablas que toca: alumno, carga_academica, conversacion, docente, matricula, mensaje, usuario
+#
+# Funciones (operación · tablas ← quién la llama):
+#   usuario_con_nombre()  SELECT · usuario  ← mensaje_service._guardar_mensaje(), mensaje_service.iniciar(),
+#       mensaje_service.ver()
+#   personal()  SELECT · usuario  ← mensaje_service.contactos()
+#   docentes_de_seccion()  SELECT · carga_academica, docente, usuario  ← mensaje_service.contactos()
+#   alumnos_de_docente()  SELECT · carga_academica, matricula, alumno, usuario  ← mensaje_service.contactos()
+#   conversaciones_de()  SELECT · mensaje, conversacion, usuario  ← mensaje_service.conversaciones()
+#   buscar_conversacion()  SELECT · conversacion  ← mensaje_service._conversacion_mia()
+#   conversacion_entre()  SELECT · conversacion  ← mensaje_service.iniciar()
+#   crear_conversacion()  INSERT · conversacion  ← mensaje_service.iniciar()
+#   actualizar_ultimo()  UPDATE · conversacion  ← mensaje_service._guardar_mensaje()
+#   mensajes_de()  SELECT · mensaje  ← mensaje_service.ver()
+#   buscar_mensaje()  SELECT · mensaje  ← mensaje_service._guardar_mensaje()
+#   ultimo_leido()  SELECT · mensaje  ← mensaje_service.ver(), mensaje_service.marcar_leidos()
+#   crear_mensaje()  INSERT · mensaje  ← mensaje_service._guardar_mensaje()
+#   marcar_leidos()  UPDATE · mensaje  ← mensaje_service.marcar_leidos()
+#   no_leidos_total()  SELECT · mensaje, conversacion  ← inicio_service.panel(),
+#       notificacion_service.contadores()
+#
+# Para modificar:
+#   • Mostrar un dato más en la app → agrégalo al SELECT (con alias: AS nombre_en_json). Lo que sale aquí es el
+#       JSON.
+#   • Dato de otra tabla → JOIN (o LEFT JOIN si puede no existir) y su columna en el SELECT.
+#   • Columna nueva → ALTER TABLE (o database/schema.sql + COLUMNAS_NUEVAS en app/migraciones.py),
+#     luego agrégala al INSERT (columna + %s + valor en la tupla) y al SELECT.
+#   • Ordenar → ORDER BY campo DESC.  Filtrar → AND campo = %s (+ valor en la tupla). Nunca pegues texto en el
+#       SQL.
+#   • Tupla de un solo valor: (valor,)  ← la coma es obligatoria.
+#   • consultar_uno → dict o None · consultar_todos → lista · insertar → id nuevo · ejecutar → filas afectadas.
+# <<< FIN GUÍA
 """Consultas SQL de la mensajería: tablas `conversacion` y `mensaje`.
 
 Una conversación es entre DOS usuarios. Se guarda siempre con el id menor en
@@ -22,6 +57,8 @@ _NOMBRE = """COALESCE(CONCAT(al.nombres, ' ', al.apellidos), CONCAT(dc.nombres, 
 
 # --- Contactos (con quién puede escribir cada uno) -----------------------------------
 
+# PISTA: usuario_con_nombre() · SELECT en usuario ← mensaje_service._guardar_mensaje(),
+#     mensaje_service.iniciar(), mensaje_service.ver()
 def usuario_con_nombre(id_usuario: int):
     return consultar_uno(f"""
         SELECT u.id_usuario, u.rol, u.activo, {_NOMBRE} AS nombre
@@ -30,6 +67,7 @@ def usuario_con_nombre(id_usuario: int):
     """, (id_usuario,))
 
 
+# PISTA: personal() · SELECT en usuario ← mensaje_service.contactos()
 def personal(roles: tuple, excepto: int) -> list:
     """Usuarios activos de esos roles (menos uno mismo), ordenados por rol y nombre."""
     marcas = ", ".join(["%s"] * len(roles))
@@ -41,6 +79,7 @@ def personal(roles: tuple, excepto: int) -> list:
     """, (excepto, *roles))
 
 
+# PISTA: docentes_de_seccion() · SELECT en carga_academica, docente, usuario ← mensaje_service.contactos()
 def docentes_de_seccion(id_seccion: int, id_anio: str) -> list:
     """Los docentes que dictan algún curso en la sección del alumno."""
     return consultar_todos("""
@@ -53,6 +92,8 @@ def docentes_de_seccion(id_seccion: int, id_anio: str) -> list:
     """, (id_seccion, id_anio))
 
 
+# PISTA: alumnos_de_docente() · SELECT en carga_academica, matricula, alumno, usuario ←
+#     mensaje_service.contactos()
 def alumnos_de_docente(id_docente: int, id_anio: str) -> list:
     """Los alumnos de todas las secciones donde enseña el docente."""
     return consultar_todos("""
@@ -68,6 +109,7 @@ def alumnos_de_docente(id_docente: int, id_anio: str) -> list:
 
 # --- Conversaciones -------------------------------------------------------------
 
+# PISTA: conversaciones_de() · SELECT en mensaje, conversacion, usuario ← mensaje_service.conversaciones()
 def conversaciones_de(id_usuario: int) -> list:
     """Mis conversaciones con el nombre del otro usuario y cuántos mensajes suyos no he leído.
 
@@ -88,6 +130,7 @@ def conversaciones_de(id_usuario: int) -> list:
     """, (id_usuario, id_usuario, id_usuario, id_usuario))
 
 
+# PISTA: buscar_conversacion() · SELECT en conversacion ← mensaje_service._conversacion_mia()
 def buscar_conversacion(id_conversacion: int):
     return consultar_uno("""
         SELECT id_conversacion, usuario1_id, usuario2_id, ultimo_mensaje, fecha_actualizacion
@@ -96,6 +139,7 @@ def buscar_conversacion(id_conversacion: int):
     """, (id_conversacion,))
 
 
+# PISTA: conversacion_entre() · SELECT en conversacion ← mensaje_service.iniciar()
 def conversacion_entre(id_a: int, id_b: int):
     """La conversación entre dos usuarios, o None si nunca se escribieron."""
     return consultar_uno("""
@@ -104,6 +148,7 @@ def conversacion_entre(id_a: int, id_b: int):
     """, (min(id_a, id_b), max(id_a, id_b)))
 
 
+# PISTA: crear_conversacion() · INSERT en conversacion ← mensaje_service.iniciar()
 def crear_conversacion(id_a: int, id_b: int) -> int:
     return insertar("""
         INSERT INTO conversacion (usuario1_id, usuario2_id, fecha_actualizacion)
@@ -111,6 +156,7 @@ def crear_conversacion(id_a: int, id_b: int) -> int:
     """, (min(id_a, id_b), max(id_a, id_b)))
 
 
+# PISTA: actualizar_ultimo() · UPDATE en conversacion ← mensaje_service._guardar_mensaje()
 def actualizar_ultimo(id_conversacion: int, vista_previa: str) -> int:
     """Guarda el inicio del último mensaje (para la lista de chats) y la hora."""
     return ejecutar("""
@@ -121,6 +167,7 @@ def actualizar_ultimo(id_conversacion: int, vista_previa: str) -> int:
 
 # --- Mensajes ---------------------------------------------------------------------
 
+# PISTA: mensajes_de() · SELECT en mensaje ← mensaje_service.ver()
 def mensajes_de(id_conversacion: int, desde: int | None = None) -> list:
     """Mensajes de la conversación. Con `desde`, solo los que tienen un id mayor (los nuevos)."""
     return consultar_todos("""
@@ -131,6 +178,7 @@ def mensajes_de(id_conversacion: int, desde: int | None = None) -> list:
     """, (id_conversacion, desde or 0))
 
 
+# PISTA: buscar_mensaje() · SELECT en mensaje ← mensaje_service._guardar_mensaje()
 def buscar_mensaje(id_mensaje: int):
     return consultar_uno("""
         SELECT id_mensaje, remitente_id, contenido, leido, fecha_envio
@@ -139,6 +187,7 @@ def buscar_mensaje(id_mensaje: int):
     """, (id_mensaje,))
 
 
+# PISTA: ultimo_leido() · SELECT en mensaje ← mensaje_service.ver(), mensaje_service.marcar_leidos()
 def ultimo_leido(id_conversacion: int, id_remitente: int) -> int:
     """Id del último mensaje de ese remitente que el otro ya leyó (0 si ninguno)."""
     fila = consultar_uno("""
@@ -149,6 +198,7 @@ def ultimo_leido(id_conversacion: int, id_remitente: int) -> int:
     return fila["ultimo"]
 
 
+# PISTA: crear_mensaje() · INSERT en mensaje ← mensaje_service._guardar_mensaje()
 def crear_mensaje(id_conversacion: int, remitente_id: int, contenido: str) -> int:
     return insertar("""
         INSERT INTO mensaje (id_conversacion, remitente_id, contenido, leido, fecha_envio)
@@ -156,6 +206,7 @@ def crear_mensaje(id_conversacion: int, remitente_id: int, contenido: str) -> in
     """, (id_conversacion, remitente_id, contenido))
 
 
+# PISTA: marcar_leidos() · UPDATE en mensaje ← mensaje_service.marcar_leidos()
 def marcar_leidos(id_conversacion: int, id_lector: int) -> int:
     """Marca como leídos los mensajes que le enviaron al lector. Devuelve cuántos eran."""
     return ejecutar("""
@@ -164,6 +215,8 @@ def marcar_leidos(id_conversacion: int, id_lector: int) -> int:
     """, (id_conversacion, id_lector))
 
 
+# PISTA: no_leidos_total() · SELECT en mensaje, conversacion ← inicio_service.panel(),
+#     notificacion_service.contadores()
 def no_leidos_total(id_usuario: int) -> int:
     """Mensajes sin leer en todas mis conversaciones (para el panel de inicio)."""
     fila = consultar_uno("""

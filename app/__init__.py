@@ -1,3 +1,11 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Campus AV Móvil — API REST en Flask + JWT + MySQL.
+#
+# Para modificar:
+#   Crea la app Flask y registra los blueprints (cada *_routes.py).
+#   Módulo nuevo: crea x_routes.py con bp = Blueprint(..., url_prefix="/x") e impórtalo y regístralo aquí
+#   con app.register_blueprint(x_routes.bp).
+# <<< FIN GUÍA
 """Campus AV Móvil — API REST en Flask + JWT + MySQL.
 
 Arquitectura por capas:  Route → Service → Repository → Base de datos

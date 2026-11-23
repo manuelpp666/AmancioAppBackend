@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Autenticación con JWT (JSON Web Token).
+#
+# Para modificar:
+#   Token JWT: @jwt_required("ROL") protege una ruta; usuario_actual() devuelve el usuario del token
+#   (id_usuario, username, rol). Duración de la sesión: JWT_EXPIRES_HOURS en config.py/.env.
+# <<< FIN GUÍA
 """Autenticación con JWT (JSON Web Token).
 
 Cómo funciona:

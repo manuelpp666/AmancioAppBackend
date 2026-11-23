@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Configuración del servidor.
+#
+# Para modificar:
+#   Variables de entorno (.env): base de datos, clave JWT, horas de sesión, carpeta de archivos.
+#   Para un valor configurable nuevo: léelo aquí con os.getenv("NOMBRE", "valor por defecto").
+# <<< FIN GUÍA
 """Configuración del servidor.
 
 Todo se lee de variables de entorno: en la PC vienen del archivo `.env`

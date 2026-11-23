@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Tiempo real con WebSocket (Socket.IO): mensajes y notificaciones al instante.
+#
+# Para modificar:
+#   WebSocket (Socket.IO): avisa al instante de mensajes y notificaciones.
+#   Los services llaman a emitir_a_usuario(...) DESPUÉS del commit.
+# <<< FIN GUÍA
 """Tiempo real con WebSocket (Socket.IO): mensajes y notificaciones al instante.
 
 Cómo funciona:

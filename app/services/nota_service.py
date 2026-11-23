@@ -1,3 +1,29 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Notas   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores (400/403/404/409) y
+#     guarda
+# Cadena: routes → [nota_service.py] → academico_repository.py, cursos_repository.py, nota_repository.py → MySQL
+#
+# Funciones (← quién la llama):
+#   _bimestre_o_actual()  ← notas_del_curso(), mis_notas()
+#   _promedio()  ← notas_del_curso(), actualizar_promedio_final(), mis_notas()
+#   _curso_del_docente()  ← notas_del_curso()
+#   notas_del_curso()  ← GET /notas/<int:id_carga>
+#   registrar_notas()  ← POST /notas/<int:id_carga>
+#   aplicar_cierre()  ← app/datos_prueba.py, cerrar_bimestre()
+#   actualizar_promedio_final()  ← app/datos_prueba.py, aplicar_cierre()
+#   cerrar_bimestre()  ← POST /notas/<int:id_carga>/cerrar-bimestre
+#   _matricula_del_alumno()  ← mis_notas(), mi_libreta()
+#   mis_notas()  ← GET /notas/mis-notas
+#   mi_libreta()  ← GET /notas/mi-libreta
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas de las notas y la libreta.
 
 Cómo funciona:
@@ -23,6 +49,9 @@ NOTA_APROBATORIA = 11
 
 # --- Ayudas -------------------------------------------------------------------
 
+# PISTA: _bimestre_o_actual() ← notas_del_curso(), mis_notas()
+# PISTA: errores: 400 «El bimestre debe estar entre 1 y 4»
+# PISTA: usa academico_repository.bimestre_de_fecha()
 def _bimestre_o_actual(bimestre) -> int:
     """El bimestre pedido (1 a 4) o, si no se indicó, el bimestre en curso."""
     if bimestre is None:
@@ -34,6 +63,7 @@ def _bimestre_o_actual(bimestre) -> int:
     return bimestre
 
 
+# PISTA: _promedio() ← notas_del_curso(), actualizar_promedio_final(), mis_notas()
 def _promedio(valores: list):
     """Promedio simple redondeado a 2 decimales, o None si no hay notas."""
     if not valores:
@@ -41,6 +71,7 @@ def _promedio(valores: list):
     return round(sum(float(v) for v in valores) / len(valores), 2)
 
 
+# PISTA: _curso_del_docente() ← notas_del_curso()
 def _curso_del_docente(usuario: dict, id_carga: int) -> dict:
     """El curso, comprobando que quien pide es su docente (el ADMIN solo puede ver)."""
     carga = cursos_service.buscar_carga(id_carga)
@@ -51,6 +82,9 @@ def _curso_del_docente(usuario: dict, id_carga: int) -> dict:
 
 # --- Docente --------------------------------------------------------------------
 
+# PISTA: notas_del_curso() ← GET /notas/<int:id_carga> · se ve en la app: useNotasCursoViewModel.js,
+#     NotasCursoView.jsx
+# PISTA: usa nota_repository.notas_del_curso(), nota_repository.bimestres_cerrados()
 def notas_del_curso(usuario: dict, id_carga: int, bimestre=None) -> dict:
     """Registro de notas de un curso en un bimestre: cada alumno con sus evaluaciones."""
     carga = _curso_del_docente(usuario, id_carga)
@@ -76,6 +110,14 @@ def notas_del_curso(usuario: dict, id_carga: int, bimestre=None) -> dict:
     }
 
 
+# PISTA: registrar_notas() ← POST /notas/<int:id_carga> · se ve en la app: useNotasCursoViewModel.js,
+#     NotasCursoView.jsx
+# PISTA: valida: bimestre (entero minimo=1, maximo=4); evaluacion (texto minimo=2, maximo=20); notas (lista)
+# PISTA: errores: 409 «El bimestre {bimestre} ya está cerrado: no se pueden cambiar sus notas» · 400 «Cada nota
+#     debe ser un objeto con id_alumno y valor» · 400 «El alumno {id_alumno} no está matriculado en este curso» ·
+#     400 «El alumno {id_alumno} aparece dos veces»
+# PISTA: usa nota_repository.bimestres_cerrados(), cursos_repository.alumnos_de_seccion(),
+#     nota_repository.guardar_nota() · guarda en la BD (commit)
 def registrar_notas(usuario: dict, id_carga: int, datos: dict) -> dict:
     """Registra (o corrige) las notas de UNA evaluación para varios alumnos.
     Todo en una transacción: se guardan todas las notas o ninguna."""
@@ -107,6 +149,7 @@ def registrar_notas(usuario: dict, id_carga: int, datos: dict) -> dict:
         notas[id_alumno] = valor
 
     # 4. Guardar todo en una TRANSACCIÓN.
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         for id_alumno, valor in notas.items():
@@ -121,6 +164,10 @@ def registrar_notas(usuario: dict, id_carga: int, datos: dict) -> dict:
             "evaluacion": evaluacion, "registradas": len(notas)}
 
 
+# PISTA: aplicar_cierre() ← app/datos_prueba.py, cerrar_bimestre()
+# PISTA: errores: 400 «El curso no tiene alumnos matriculados» · 400 «Faltan notas de: »
+# PISTA: usa nota_repository.promedios_del_bimestre(), nota_repository.guardar_promedio_bimestre(),
+#     nota_repository.registrar_cierre()
 def aplicar_cierre(carga: dict, bimestre: int, id_usuario: int) -> int:
     """Pasa los promedios del bimestre a la libreta y marca el bimestre como cerrado.
     NO hace commit: lo hace quien la llama (cerrar_bimestre o los datos de prueba)."""
@@ -141,6 +188,8 @@ def aplicar_cierre(carga: dict, bimestre: int, id_usuario: int) -> int:
     return len(promedios)
 
 
+# PISTA: actualizar_promedio_final() ← app/datos_prueba.py, aplicar_cierre()
+# PISTA: usa nota_repository.resumen(), nota_repository.actualizar_promedio_final()
 def actualizar_promedio_final(id_matricula: int, id_curso: int) -> None:
     """Promedio final = promedio de los bimestres cerrados. Con el 4.º cerrado,
     el curso queda APROBADO (>= 11) o DESAPROBADO; antes, EN CURSO. No hace commit."""
@@ -156,6 +205,11 @@ def actualizar_promedio_final(id_matricula: int, id_curso: int) -> None:
     nota_repository.actualizar_promedio_final(id_matricula, id_curso, promedio_final, estado)
 
 
+# PISTA: cerrar_bimestre() ← POST /notas/<int:id_carga>/cerrar-bimestre · se ve en la app:
+#     useNotasCursoViewModel.js, NotasCursoView.jsx
+# PISTA: valida: bimestre (entero minimo=1, maximo=4)
+# PISTA: errores: 409 «El bimestre {bimestre} ya estaba cerrado»
+# PISTA: usa nota_repository.bimestres_cerrados() · guarda en la BD (commit) · envía notificación
 def cerrar_bimestre(usuario: dict, id_carga: int, datos: dict) -> dict:
     carga = cursos_service.buscar_carga(id_carga)
     cursos_service.exigir_docente_del_curso(usuario, carga)
@@ -164,6 +218,7 @@ def cerrar_bimestre(usuario: dict, id_carga: int, datos: dict) -> dict:
         raise ApiError(409, f"El bimestre {bimestre} ya estaba cerrado")
 
     # TRANSACCIÓN: un promedio por alumno + el registro del cierre. Todo o nada.
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         total = aplicar_cierre(carga, bimestre, usuario["id"])
@@ -179,6 +234,8 @@ def cerrar_bimestre(usuario: dict, id_carga: int, datos: dict) -> dict:
 
 # --- Alumno ---------------------------------------------------------------------
 
+# PISTA: _matricula_del_alumno() ← mis_notas(), mi_libreta()
+# PISTA: errores: 404 «No estás matriculado en una sección del año activo»
 def _matricula_del_alumno(usuario: dict) -> dict:
     matricula = cursos_service.matricula_actual(usuario["id"])
     if matricula is None or matricula["id_seccion"] is None:
@@ -186,6 +243,8 @@ def _matricula_del_alumno(usuario: dict) -> dict:
     return matricula
 
 
+# PISTA: mis_notas() ← GET /notas/mis-notas · se ve en la app: MisNotasView.jsx
+# PISTA: usa nota_repository.notas_de_alumno(), cursos_repository.cursos_de_seccion()
 def mis_notas(usuario: dict, bimestre=None) -> dict:
     """Los cursos del alumno con sus evaluaciones y su promedio en un bimestre."""
     matricula = _matricula_del_alumno(usuario)
@@ -207,6 +266,8 @@ def mis_notas(usuario: dict, bimestre=None) -> dict:
     return {"bimestre": bimestre, "cursos": cursos}
 
 
+# PISTA: mi_libreta() ← GET /notas/mi-libreta · se ve en la app: MisNotasView.jsx
+# PISTA: usa nota_repository.libreta()
 def mi_libreta(usuario: dict) -> dict:
     """Libreta: promedios de los bimestres cerrados y el promedio final de cada curso."""
     matricula = _matricula_del_alumno(usuario)

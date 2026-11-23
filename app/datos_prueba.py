@@ -1,3 +1,9 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Preparar la base de datos: crear las tablas y cargar los datos de prueba.
+#
+# Para modificar:
+#   Datos de prueba (usuarios, cursos, notas...). Contraseña de cada usuario = su DNI.
+# <<< FIN GUÍA
 """Preparar la base de datos: crear las tablas y cargar los datos de prueba.
 
 Se usa desde la consola:

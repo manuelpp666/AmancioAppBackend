@@ -1,3 +1,23 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Módulo: Conducta   ·   Capa: SERVICE · reglas del negocio: valida los datos, lanza los errores
+#     (400/403/404/409) y guarda
+# Cadena: routes → [conducta_service.py] → academico_repository.py, conducta_repository.py, perfil_repository.py
+#     → MySQL
+#
+# Funciones (← quién la llama):
+#   catalogo()  ← GET /conducta/faltas
+#   registrar_reporte()  ← POST /conducta/reportes
+#   anular_reporte()  ← PATCH /conducta/reportes/<int:id_reporte>/anular
+#   estado_conducta()  ← GET /conducta/alumno/<int:id_alumno>, inicio_service._panel_alumno()
+#
+# Para modificar:
+#   • Regla nueva → dentro de la función: if <condición>: raise ApiError(400|403|404|409, "mensaje").
+#   • Validar un campo del JSON → texto()/entero()/numero()/fecha()/fecha_hora()/enlace()/lista() de app/utils.py
+#     (ej.: texto(datos, "campo", minimo=1, maximo=100, requerido=False)). Cambia minimo/maximo para la regla.
+#   • Campo nuevo → léelo aquí y pásalo como parámetro a la función del repository (y agrega la columna).
+#   • Guardar: db = get_db(); try: ...; db.commit()  except: db.rollback(); raise.
+#   • El texto de cada error es lo que la app muestra al usuario (en un Aviso rojo).
+# <<< FIN GUÍA
 """Reglas de conducta.
 
 - El auxiliar registra reportes (partes) eligiendo una falta del catálogo.
@@ -17,10 +37,20 @@ NOTA_MAXIMA = 20
 ROLES_PERSONAL = ("AUXILIAR", "PSICOLOGO", "DOCENTE", "ADMIN")
 
 
+# PISTA: catalogo() ← GET /conducta/faltas · se ve en la app: RegistrarReporteView.jsx, CatalogoFaltasView.jsx
+# PISTA: usa conducta_repository.faltas()
 def catalogo() -> list:
     return conducta_repository.faltas()
 
 
+# PISTA: registrar_reporte() ← POST /conducta/reportes · se ve en la app: RegistrarReporteView.jsx
+# PISTA: valida: id_alumno (entero minimo=1, maximo=2_000_000_000); id_falta (entero minimo=1,
+#     maximo=2_000_000_000); descripcion (texto minimo=5, maximo=1000); evidencia_url (enlace); fecha (fecha
+#     requerido=False)
+# PISTA: errores: 400 «La fecha del reporte no puede ser futura» · 404 «Alumno no encontrado» · 404 «Falta no
+#     encontrada en el catálogo»
+# PISTA: usa perfil_repository.alumno_por_id(), conducta_repository.falta_por_id(),
+#     conducta_repository.crear_reporte() · guarda en la BD (commit) · envía notificación
 def registrar_reporte(usuario: dict, datos: dict) -> dict:
     id_alumno = entero(datos, "id_alumno", minimo=1, maximo=2_000_000_000)
     id_falta = entero(datos, "id_falta", minimo=1, maximo=2_000_000_000)
@@ -39,6 +69,7 @@ def registrar_reporte(usuario: dict, datos: dict) -> dict:
     # Se guarda la fecha indicada con la hora actual.
     fecha_reporte = datetime.combine(dia, datetime.now().time()).replace(microsecond=0)
 
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         id_reporte = conducta_repository.crear_reporte(id_alumno, id_falta, usuario["id"],
@@ -53,6 +84,12 @@ def registrar_reporte(usuario: dict, datos: dict) -> dict:
     return {"message": "Reporte registrado", "id_reporte": id_reporte}
 
 
+# PISTA: anular_reporte() ← PATCH /conducta/reportes/<int:id_reporte>/anular · se ve en la app:
+#     ConductaAlumnoView.jsx
+# PISTA: valida: motivo (texto minimo=5, maximo=300)
+# PISTA: errores: 404 «Reporte no encontrado» · 409 «El reporte ya estaba anulado»
+# PISTA: usa conducta_repository.buscar_reporte(), conducta_repository.anular_reporte() · guarda en la BD
+#     (commit)
 def anular_reporte(usuario: dict, id_reporte: int, datos: dict) -> dict:
     motivo = texto(datos, "motivo", minimo=5, maximo=300)
 
@@ -62,6 +99,7 @@ def anular_reporte(usuario: dict, id_reporte: int, datos: dict) -> dict:
     if reporte["estado"] == "ANULADO":
         raise ApiError(409, "El reporte ya estaba anulado")
 
+    # PISTA: desde aquí se escribe en la BD: commit() guarda todo; si algo falla, rollback() lo deshace.
     db = get_db()
     try:
         conducta_repository.anular_reporte(id_reporte, motivo, usuario["id"])
@@ -72,6 +110,12 @@ def anular_reporte(usuario: dict, id_reporte: int, datos: dict) -> dict:
     return {"message": "Reporte anulado"}
 
 
+# PISTA: estado_conducta() ← GET /conducta/alumno/<int:id_alumno>, inicio_service._panel_alumno() · se ve en la
+#     app: ConductaAlumnoView.jsx, MiConductaView.jsx
+# PISTA: errores: 404 «Alumno no encontrado» · 403 «No puedes ver la conducta de otro alumno» · 403 «No tienes
+#     permisos para ver la conducta»
+# PISTA: usa perfil_repository.alumno_por_id(), conducta_repository.puntos_por_bimestre(),
+#     academico_repository.bimestre_de_fecha(), conducta_repository.reportes_de_alumno()
 def estado_conducta(usuario: dict, id_alumno: int) -> dict:
     alumno = perfil_repository.alumno_por_id(id_alumno)
     if alumno is None:

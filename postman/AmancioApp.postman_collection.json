@@ -179,6 +179,26 @@
       "value": ""
     },
     {
+      "key": "id_tarea_borrable",
+      "value": ""
+    },
+    {
+      "key": "fecha_clase",
+      "value": ""
+    },
+    {
+      "key": "fecha_clase_cambio",
+      "value": ""
+    },
+    {
+      "key": "fecha_cita",
+      "value": ""
+    },
+    {
+      "key": "fecha_cita_nueva",
+      "value": ""
+    },
+    {
       "key": "id_adjunto",
       "value": ""
     },
@@ -1793,7 +1813,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tema\": \"Resolución de dudas\",\n  \"fecha\": \"2026-12-15T16:00\",\n  \"enlace\": \"https://meet.google.com/abc-defg-hij\"\n}",
+              "raw": "{\n  \"tema\": \"Resolución de dudas\",\n  \"fecha\": \"{{fecha_clase}}\",\n  \"enlace\": \"https://meet.google.com/abc-defg-hij\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1851,7 +1871,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tema\": \"Resolución de dudas (cambio de hora)\",\n  \"fecha\": \"2026-12-15T17:00\",\n  \"enlace\": \"https://meet.google.com/abc-defg-hij\"\n}",
+              "raw": "{\n  \"tema\": \"Resolución de dudas (cambio de hora)\",\n  \"fecha\": \"{{fecha_clase_cambio}}\",\n  \"enlace\": \"https://meet.google.com/abc-defg-hij\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2028,7 +2048,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titulo\": \"Práctica dirigida\",\n  \"descripcion\": \"Ejercicios 1 al 10 del libro.\",\n  \"fecha_entrega\": \"2026-12-01T23:59\",\n  \"bimestre\": 4,\n  \"archivo_url\": \"https://example.com/practica.pdf\"\n}",
+              "raw": "{\n  \"titulo\": \"Práctica dirigida\",\n  \"descripcion\": \"Ejercicios 1 al 10 del libro.\",\n  \"fecha_entrega\": \"{{fecha_futura}}\",\n  \"bimestre\": 4,\n  \"archivo_url\": \"https://example.com/practica.pdf\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2581,6 +2601,144 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publicar tarea para borrar (docente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tareas/{{id_carga}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "{{id_carga}}"
+              ]
+            },
+            "description": "Tarea sin entregas, solo para el ejemplo de DELETE.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Tarea de prueba (se borrará)\",\n  \"fecha_entrega\": \"{{fecha_futura}}\",\n  \"bimestre\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_docente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('id_tarea_borrable', pm.response.json().tarea.id_tarea);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar tarea sin entregas (docente)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_borrable}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_borrable}}"
+              ]
+            },
+            "description": "Una tarea sin entregas sí se puede borrar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_docente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirma la eliminación', () => pm.expect(pm.response.json().message).to.eql('Tarea eliminada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver la tarea eliminada (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/tareas/item/{{id_tarea_borrable}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tareas",
+                "item",
+                "{{id_tarea_borrable}}"
+              ]
+            },
+            "description": "Después del DELETE la tarea ya no existe.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_docente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -4084,7 +4242,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha_cita\": \"2026-12-15T10:00\"\n}",
+              "raw": "{\n  \"fecha_cita\": \"{{fecha_cita}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4138,7 +4296,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha_cita\": \"2026-12-16T11:00\"\n}",
+              "raw": "{\n  \"fecha_cita\": \"{{fecha_cita_nueva}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4878,7 +5036,7 @@
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "",
                   "pm.test('Tiene mensajes sin leer de la alumna', () => {",
-                  "    const c = pm.response.json().find(x => String(x.id_conversacion) === pm.collectionVariables.get('id_conversacion'));",
+                  "    const c = pm.response.json().find(x => String(x.id_conversacion) === String(pm.collectionVariables.get('id_conversacion')));",
                   "    pm.expect(c.no_leidos).to.be.above(0);",
                   "});"
                 ]
@@ -5606,7 +5764,7 @@
                   "",
                   "pm.test('Es la misma respuesta (mismo id_mensaje)', () => {",
                   "    pm.expect(pm.response.headers.get('X-Operacion-Repetida')).to.eql('true');",
-                  "    pm.expect(String(pm.response.json().id_mensaje)).to.eql(pm.collectionVariables.get('id_mensaje_offline'));",
+                  "    pm.expect(String(pm.response.json().id_mensaje)).to.eql(String(pm.collectionVariables.get('id_mensaje_offline')));",
                   "});"
                 ]
               }
@@ -6934,6 +7092,25 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Fechas futuras calculadas cada vez que se ejecuta (la API rechaza fechas pasadas).",
+          "const dos = (n) => String(n).padStart(2, '0');",
+          "const dia = (n) => { const d = new Date(Date.now() + n * 24 * 3600 * 1000);",
+          "    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; };",
+          "pm.collectionVariables.set('fecha_futura', `${dia(7)}T23:59`);",
+          "pm.collectionVariables.set('fecha_clase', `${dia(14)}T16:00`);",
+          "pm.collectionVariables.set('fecha_clase_cambio', `${dia(14)}T17:00`);",
+          "pm.collectionVariables.set('fecha_cita', `${dia(14)}T10:00`);",
+          "pm.collectionVariables.set('fecha_cita_nueva', `${dia(15)}T11:00`);"
+        ]
+      }
     }
   ]
 }

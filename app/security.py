@@ -1,3 +1,9 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Contraseñas con bcrypt.
+#
+# Para modificar:
+#   Hash de contraseñas con bcrypt (nunca se guarda la contraseña tal cual).
+# <<< FIN GUÍA
 """Contraseñas con bcrypt.
 
 Nunca se guarda la contraseña tal cual: se guarda su "hash", un texto del que no

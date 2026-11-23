@@ -1,3 +1,9 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Envío de notificaciones push a los celulares (servicio de Expo).
+#
+# Para modificar:
+#   Envía notificaciones push al celular por el servicio de Expo. Lo llama notificacion_service.py.
+# <<< FIN GUÍA
 """Envío de notificaciones push a los celulares (servicio de Expo).
 
 La app móvil está hecha con Expo: al iniciar sesión registra su token

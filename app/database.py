@@ -1,3 +1,10 @@
+# >>> GUÍA DEL ARCHIVO (comentarios de estudio: busca «PISTA:» para ver las pistas)
+# Qué es: Conexión a MySQL con PyMySQL y funciones para ejecutar SQL.
+#
+# Para modificar:
+#   Funciones de SQL que usan TODOS los repositories: consultar_uno, consultar_todos, insertar, ejecutar.
+#   get_db() da la conexión de la petición; los services hacen commit()/rollback().
+# <<< FIN GUÍA
 """Conexión a MySQL con PyMySQL y funciones para ejecutar SQL.
 
 Cada petición HTTP usa UNA conexión, que se abre la primera vez que se pide
