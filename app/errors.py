@@ -15,9 +15,10 @@ Códigos que usa la API:
     409 conflicto (ya existe, estado que no permite la acción)
     500 error del servidor          503 la base de datos no responde
 """
-import pymysql
 from flask import jsonify
 from werkzeug.exceptions import HTTPException
+
+from app.database import ErrorConexion, ErrorIntegridad   # de MySQL o de PostgreSQL, según DB_MOTOR
 
 
 class ApiError(Exception):
@@ -47,15 +48,15 @@ def registrar_errores(app) -> None:
         resp.headers.update(e.headers)
         return resp
 
-    @app.errorhandler(pymysql.err.IntegrityError)
+    @app.errorhandler(ErrorIntegridad)
     def error_de_integridad(e):
-        # MySQL rechazó el cambio: un valor UNIQUE repetido o una clave foránea
+        # La base rechazó el cambio: un valor UNIQUE repetido o una clave foránea
         # que apunta a algo que no existe.
         return _respuesta(409, "El registro ya existe o hace referencia a datos inexistentes")
 
-    @app.errorhandler(pymysql.err.OperationalError)
+    @app.errorhandler(ErrorConexion)
     def error_de_conexion(e):
-        # MySQL apagado, contraseña incorrecta en el .env, etc.
+        # MySQL/PostgreSQL apagado, contraseña incorrecta en el .env, etc.
         app.logger.exception("No se pudo usar la base de datos")
         return _respuesta(503, "No se pudo conectar con la base de datos")
 

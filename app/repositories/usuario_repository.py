@@ -27,10 +27,12 @@ from app.database import consultar_uno, ejecutar, insertar
 
 # PISTA: buscar_por_username() · SELECT en usuario ← auth_service.login(), perfil_service._buscar_usuario()
 def buscar_por_username(username: str):
+    # UPPER en los dos lados: "alu-33333333" = "ALU-33333333" también en PostgreSQL
+    # (MySQL ya compara sin distinguir mayúsculas; PostgreSQL sí las distingue).
     return consultar_uno("""
         SELECT id_usuario, username, password_hash, rol, activo, debe_cambiar_password
         FROM usuario
-        WHERE username = %s
+        WHERE UPPER(username) = UPPER(%s)
     """, (username,))
 
 

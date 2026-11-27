@@ -40,13 +40,13 @@ _ORIGINAL = "CASE WHEN a.estado = 'J' THEN COALESCE(a.estado_original, 'F') END 
 # PISTA: borrar_del_dia() · DELETE en asistencia, matricula ← asistencia_service.registrar_lote()
 def borrar_del_dia(id_seccion: int, fecha) -> int:
     """Borra la asistencia ya registrada de una sección en una fecha (para volver
-    a registrarla completa)."""
+    a registrarla completa).
+    Con subconsulta (IN) y no con DELETE ... JOIN: así funciona en MySQL y en PostgreSQL."""
     return ejecutar("""
-        DELETE a
-        FROM asistencia a
-        JOIN matricula m ON m.id_matricula = a.id_matricula
-        WHERE m.id_seccion = %s AND a.fecha = %s
-    """, (id_seccion, fecha))
+        DELETE FROM asistencia
+        WHERE fecha = %s
+          AND id_matricula IN (SELECT id_matricula FROM matricula WHERE id_seccion = %s)
+    """, (fecha, id_seccion))
 
 
 # PISTA: registrar() · INSERT en asistencia ← asistencia_service.registrar_lote()

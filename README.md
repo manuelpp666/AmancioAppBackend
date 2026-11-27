@@ -1,8 +1,10 @@
-# Campus AV Móvil — API REST (Flask + JWT + MySQL)
+# Campus AV Móvil — API REST (Flask + JWT + MySQL o PostgreSQL)
 
 API REST para la app móvil del Campus Virtual del colegio Amancio Varona.
 Usa su propia base MySQL (`amancio_app_movil`) con consultas **SQL escritas a mano**
 (PyMySQL) y una arquitectura por capas **Route → Service → Repository → Base de datos**.
+También funciona con **PostgreSQL** (`DB_MOTOR=postgres`), sin cambiar el código: ver
+[Con PostgreSQL en vez de XAMPP](#con-postgresql-en-vez-de-xampp).
 
 ## Arquitectura
 
@@ -72,8 +74,11 @@ consultar_uno("SELECT * FROM usuario WHERE username = %s", (username,))
 ```
 run.py                       punto de entrada (python run.py / gunicorn run:app)
 database/
-  schema.sql                 estructura de las 38 tablas (CREATE TABLE IF NOT EXISTS)
+  schema.sql                 estructura de las 40 tablas (CREATE TABLE IF NOT EXISTS)
   amancio_app_movil.sql      exportación completa (estructura + datos de prueba)
+  schema_postgres.sql        lo mismo que schema.sql, para PostgreSQL (generado)
+  amancio_app_movil_postgres.sql  copia completa para PostgreSQL / pgAdmin (generada)
+  convertir_a_postgres.py    genera los dos archivos de PostgreSQL desde los de MySQL
 app/
   __init__.py                create_app(): registra rutas, errores y comandos de consola
   config.py                  variables de entorno (.env)
@@ -413,7 +418,8 @@ Cada módulo tiene sus tres archivos con el mismo nombre. Por ejemplo, asistenci
 | Errores | `app/errors.py` (`ApiError(status, "mensaje")` → `{"detail": ...}`) | `src/services/api/apiClient.js` (lee `detail`) · `<Aviso tono="error">` |
 | Token y roles | `app/auth.py` (`@jwt_required`, `usuario_actual()`) | `src/context/SesionContext.jsx` (`useSesion()` → `usuario.rol`) |
 | SQL | `app/database.py` (`consultar_uno`, `consultar_todos`, `insertar`, `ejecutar`) | — |
-| Columnas nuevas | `database/schema.sql` + `app/migraciones.py` (`COLUMNAS_NUEVAS`) | — |
+| Columnas nuevas | `database/schema.sql` + `app/migraciones.py` (`COLUMNAS_NUEVAS`; con PostgreSQL se adapta sola) | — |
+| MySQL o PostgreSQL | `.env` (`DB_MOTOR`) y `app/database.py` (conexión y traducción del SQL) | — |
 | Registrar un módulo nuevo | `app/__init__.py` (`register_blueprint`) | `src/navigation/pantallas.js` + `src/config/menus.js` |
 | Fechas | `app/utils.py` (`fecha`, `fecha_hora`) | `src/utils/fechas.js` (`formatearFecha`, `hoyISO`) |
 | Confirmar / avisar | — | `src/utils/dialogos.js` (`confirmar`, `avisar`) |
@@ -492,6 +498,49 @@ Sigue estos pasos la primera vez que descargues el proyecto:
 
 Para volver a iniciar el servidor después de esta configuración, basta con activar
 el entorno virtual y ejecutar `python run.py`.
+
+### Con PostgreSQL en vez de XAMPP
+
+Si en la PC no funciona XAMPP pero sí PostgreSQL (con pgAdmin), la API funciona igual:
+el mismo código, los mismos endpoints y los mismos datos de prueba.
+
+1. **Instala las dependencias** como en el paso 2 de arriba (`pip install -r requirements.txt`;
+   incluye `psycopg`, el conector de PostgreSQL, que no necesita instalar nada más).
+2. **Crea la base y carga la copia completa** (tablas + datos de prueba) en pgAdmin:
+   1. Clic derecho en **Databases → Create → Database...** · nombre `amancio_app_movil` → **Save**.
+   2. Clic derecho en la base `amancio_app_movil` → **Query Tool**.
+   3. Abre `database/amancio_app_movil_postgres.sql` (ícono de carpeta) y ejecútalo con **F5**.
+
+   Con la consola es lo mismo: `psql -U postgres -d amancio_app_movil -f database/amancio_app_movil_postgres.sql`.
+   El archivo se puede volver a ejecutar cuando quieras: borra las tablas y deja la demo
+   como al principio.
+3. **Configura el `.env`** con los datos de PostgreSQL:
+
+   ```dotenv
+   DB_MOTOR=postgres
+   DB_USER=postgres
+   DB_PASS=la-contraseña-que-pusiste-al-instalar-postgresql
+   DB_HOST=127.0.0.1:5432
+   DB_NAME=amancio_app_movil
+   ```
+
+4. **Levanta el servidor** con `python run.py`, igual que con MySQL.
+
+Otra forma (sin la copia): crea la base vacía en pgAdmin y ejecuta
+`python -m flask --app run crear-tablas` y `python -m flask --app run datos-prueba`
+(con `DB_MOTOR=postgres` usan `database/schema_postgres.sql`).
+
+**Cómo funciona por dentro** (`app/database.py`): los repositories siguen escribiendo el
+SQL como en MySQL, con `%s`. Con `DB_MOTOR=postgres`, `database.py` se conecta con
+`psycopg` y traduce lo poco que es distinto: `ON DUPLICATE KEY UPDATE` → `ON CONFLICT`,
+`CONCAT`, `IF`, `IFNULL`, `YEAR`/`MONTH`, `CURDATE()` y `SUM(condición)`. Si escribes SQL
+nuevo, escríbelo como siempre (estilo MySQL) y funcionará en los dos motores.
+Si agregas una columna, ponla en `schema.sql` y en `COLUMNAS_NUEVAS` (`app/migraciones.py`
+adapta la definición sola para PostgreSQL); para regenerar los archivos de PostgreSQL:
+`python database/convertir_a_postgres.py` (ver las instrucciones dentro del archivo).
+
+Verificado: la colección de Postman completa (143 peticiones, 164 pruebas) pasa igual en
+MySQL y en PostgreSQL, y los GET de todos los roles devuelven el mismo JSON en los dos.
 
 ### Probar la app en local (guía para el equipo)
 

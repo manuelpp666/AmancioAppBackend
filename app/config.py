@@ -26,10 +26,14 @@ def _entero(nombre: str, defecto: int) -> int:
         return defecto
 
 
-# --- Base de datos MySQL -----------------------------------------------------
+# --- Base de datos (MySQL o PostgreSQL) ---------------------------------------
+# "mysql" (XAMPP, por defecto) o "postgres" (PostgreSQL / pgAdmin). Ver app/database.py.
+DB_MOTOR = (os.getenv("DB_MOTOR") or "mysql").strip().lower()
+if DB_MOTOR in ("postgresql", "pg"):
+    DB_MOTOR = "postgres"
 DB_USER = os.getenv("DB_USER")
 DB_PASS = os.getenv("DB_PASS", "")      # en XAMPP, root no tiene contraseña
-DB_HOST = os.getenv("DB_HOST")          # "host" o "host:puerto", ej. 127.0.0.1:3310
+DB_HOST = os.getenv("DB_HOST")          # "host" o "host:puerto", ej. 127.0.0.1:3310 o 127.0.0.1:5432
 DB_NAME = os.getenv("DB_NAME")
 
 # --- JWT (token de sesión) ---------------------------------------------------
@@ -72,5 +76,7 @@ def verificar() -> None:
     faltan = [nombre for nombre, valor in obligatorias.items() if not valor]
     if faltan:
         raise RuntimeError("Faltan variables de entorno: " + ", ".join(faltan))
+    if DB_MOTOR not in ("mysql", "postgres"):
+        raise RuntimeError("DB_MOTOR debe ser mysql o postgres.")
     if len(SECRET_KEY) < 32:
         raise RuntimeError("SECRET_KEY es demasiado corta: usa al menos 32 caracteres aleatorios.")

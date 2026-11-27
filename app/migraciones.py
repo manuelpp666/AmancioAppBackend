@@ -23,16 +23,17 @@ Para agregar una columna nueva en el futuro:
   2. Agrégala en COLUMNAS_NUEVAS (para las bases que ya existen).
 """
 import logging
+import re
 
-import pymysql
-
-from app.database import consultar_uno, get_db
+from app.database import ES_POSTGRES, ErrorConexion, consultar_uno, get_db
 
 log = logging.getLogger(__name__)
 
-ARCHIVO_SCHEMA = "database/schema.sql"
+# Con PostgreSQL (DB_MOTOR=postgres) se usa su propia versión del schema.
+ARCHIVO_SCHEMA = "database/schema_postgres.sql" if ES_POSTGRES else "database/schema.sql"
 
-# (tabla, columna, definición SQL de la columna)
+# (tabla, columna, definición SQL de la columna, escrita como en MySQL).
+# Con PostgreSQL la definición se adapta sola (ver _definicion_postgres).
 COLUMNAS_NUEVAS = [
     # Asistencia: qué tenía el alumno (T o F) antes de que se justificara.
     ("asistencia", "estado_original", "VARCHAR(1) NULL DEFAULT NULL AFTER `estado`"),
@@ -46,11 +47,24 @@ _COLUMNA_REPETIDA = 1060    # código de MySQL: "Duplicate column name"
 
 
 def _existe_columna(tabla: str, columna: str) -> bool:
-    fila = consultar_uno("""
-        SELECT COUNT(*) AS total FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s
+    # DATABASE() en MySQL y current_schema() en PostgreSQL: la base/esquema en uso.
+    actual = "current_schema()" if ES_POSTGRES else "DATABASE()"
+    fila = consultar_uno(f"""
+        SELECT COUNT(*) AS total FROM information_schema.columns
+        WHERE table_schema = {actual} AND table_name = %s AND column_name = %s
     """, (tabla, columna))
     return fila["total"] > 0
+
+
+def _definicion_postgres(definicion: str) -> str:
+    """Definición de columna de MySQL → PostgreSQL.
+    "INT(11) NULL DEFAULT NULL AFTER `x`"  →  "INTEGER NULL DEFAULT NULL"."""
+    d = re.sub(r"\s+AFTER\s+`?\w+`?", "", definicion, flags=re.I)      # PostgreSQL no ordena columnas
+    d = re.sub(r"\b(TINY|SMALL)INT\(\d+\)", "SMALLINT", d, flags=re.I)
+    d = re.sub(r"\bINT\(\d+\)", "INTEGER", d, flags=re.I)
+    d = re.sub(r"\bDATETIME\b", "TIMESTAMP", d, flags=re.I)
+    d = re.sub(r"\b(LONG|MEDIUM)TEXT\b", "TEXT", d, flags=re.I)
+    return d.replace("`", "")
 
 
 def crear_tablas() -> int:
@@ -75,11 +89,18 @@ def agregar_columnas() -> list[str]:
     for tabla, columna, definicion in COLUMNAS_NUEVAS:
         if _existe_columna(tabla, columna):
             continue
+        if ES_POSTGRES:
+            # IF NOT EXISTS: si otro proceso del servidor la agregó al mismo tiempo, no falla.
+            with db.cursor() as cursor:
+                cursor.execute(f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS {columna} "
+                               f"{_definicion_postgres(definicion)}")
+            agregadas.append(f"{tabla}.{columna}")
+            continue
         try:
             with db.cursor() as cursor:
                 cursor.execute(f"ALTER TABLE `{tabla}` ADD COLUMN `{columna}` {definicion}")
             agregadas.append(f"{tabla}.{columna}")
-        except pymysql.err.OperationalError as error:
+        except ErrorConexion as error:
             # Otro proceso del servidor la agregó al mismo tiempo: no es un problema.
             if error.args[0] != _COLUMNA_REPETIDA:
                 raise

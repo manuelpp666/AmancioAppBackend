@@ -31,9 +31,7 @@ hace está en app/offline.py.
 """
 import re
 
-import pymysql
-
-from app.database import get_db
+from app.database import ErrorIntegridad, get_db
 from app.errors import ApiError
 from app.repositories import operacion_repository
 
@@ -70,7 +68,7 @@ def registrar(usuario: dict, id_operacion: str, metodo: str, ruta: str, codigo: 
     try:
         operacion_repository.guardar(id_operacion, usuario["id"], metodo, ruta, codigo, respuesta)
         db.commit()
-    except pymysql.err.IntegrityError:
+    except ErrorIntegridad:
         db.rollback()      # otro reintento con el mismo id se guardó primero: no pasa nada
     except Exception:
         db.rollback()

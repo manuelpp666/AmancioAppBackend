@@ -75,8 +75,10 @@ def personal(roles: tuple, excepto: int) -> list:
         SELECT u.id_usuario, u.rol, {_NOMBRE} AS nombre
         FROM usuario u {_FICHAS}
         WHERE u.activo = 1 AND u.id_usuario <> %s AND u.rol IN ({marcas})
-        ORDER BY u.rol, nombre
+        ORDER BY CASE u.rol WHEN 'ADMIN' THEN 1 WHEN 'DOCENTE' THEN 2 WHEN 'ALUMNO' THEN 3
+                            WHEN 'AUXILIAR' THEN 4 ELSE 5 END, nombre
     """, (excepto, *roles))
+    # El CASE da el orden del ENUM de MySQL (ADMIN, DOCENTE, ALUMNO...); así sale igual en PostgreSQL.
 
 
 # PISTA: docentes_de_seccion() · SELECT en carga_academica, docente, usuario ← mensaje_service.contactos()
