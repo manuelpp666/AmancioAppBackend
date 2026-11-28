@@ -569,6 +569,8 @@ y la asistencia.
 6. **App móvil:** sigue la guía del README de `AmancioAppMovil`, sección *Cómo ejecutar y
    probar todo en local*: conectar el celular (cable USB o WiFi), iniciar Expo y las pruebas
    paso a paso (chat, notificaciones, silenciar, tareas con archivo, asistencia justificada).
+   Si la PC **no tiene WiFi**, usa la forma *A. Por cable USB* de esa guía (`adb reverse`):
+   no necesita que el celular y la PC estén en la misma red.
 
 Usuarios para las pruebas (contraseña = DNI): `ALU-33333333` Lucía (alumna),
 `DOC-22222222` Carlos (docente), `AUX-77777777` Jorge (auxiliar), `PSI-88888888` Elena
