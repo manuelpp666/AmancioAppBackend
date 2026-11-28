@@ -150,6 +150,14 @@ def notificar_alumno(id_alumno: int, tipo: str, titulo: str, mensaje: str, id_re
         return 0
     return notificar([id_usuario], tipo, titulo, mensaje, id_referencia)
 
+def notificar_rol(rol: str, tipo: str, titulo: str, mensaje: str, id_referencia=None) -> int:
+    try:
+        id_usuarios = notificacion_repository.usuario_de_rol(rol)
+    except Exception as error:
+        log.warning("No se pudo obtener los usuarios del rol %s: %s", rol, error)
+        return 0
+    return notificar(id_usuarios, tipo, titulo, mensaje, id_referencia)
+
 
 # PISTA: enviar_pendientes() ← app/__init__.py
 # PISTA: usa dispositivo_repository.dispositivos_activos()

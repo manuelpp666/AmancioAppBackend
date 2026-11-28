@@ -107,3 +107,7 @@ def usuarios_de_seccion(id_seccion: int, id_anio: str) -> list:
 def usuario_de_alumno(id_alumno: int):
     fila = consultar_uno("SELECT id_usuario FROM alumno WHERE id_alumno = %s", (id_alumno,))
     return fila["id_usuario"] if fila else None
+
+def usuario_de_rol(rol: str) -> list:
+    filas = consultar_todos("SELECT id_usuario FROM usuario WHERE rol = %s", (rol,))
+    return [fila["id_usuario"] for fila in filas]
