@@ -39,6 +39,12 @@ from app.repositories import (cita_repository, inicio_repository, mensaje_reposi
 from app.services import (academico_service, asistencia_service, conducta_service,
                           cursos_service, horario_service)
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 
 # PISTA: _clases_de_hoy() ← panel(), _panel_alumno()
 def _clases_de_hoy(usuario: dict) -> list:

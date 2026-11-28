@@ -39,6 +39,12 @@ from app.errors import ApiError
 from app.repositories import cursos_repository, perfil_repository
 from app.services import academico_service
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 
 # PISTA: buscar_carga() ← clase_service.listar(), clase_service.crear(), clase_service.editar(),
 #     clase_service.eliminar(), material_service.listar() (+14 más)

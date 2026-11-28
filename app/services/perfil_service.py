@@ -42,6 +42,12 @@ from app.services import academico_service
 from app.security import get_password_hash, verify_password
 from app.utils import EMAIL_RE, extraer_dni, texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 # Teléfono de contacto: 9 dígitos (celular en Perú). La app valida lo mismo.
 TELEFONO_RE = re.compile(r"^[0-9]{9}$")
 

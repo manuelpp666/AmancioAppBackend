@@ -42,6 +42,12 @@ from app.repositories import mensaje_repository, notificacion_repository, perfil
 from app.services import academico_service, cursos_service, notificacion_service
 from app.utils import entero, texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 MAXIMO_CARACTERES = 2000
 _VISTA_PREVIA = 100          # caracteres del último mensaje que se ven en la lista de chats
 PERSONAL = ("ADMIN", "AUXILIAR", "PSICOLOGO", "DOCENTE")

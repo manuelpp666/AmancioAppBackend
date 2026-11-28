@@ -60,6 +60,11 @@ from app.offline import idempotente
 from app.services import tarea_service
 from app.utils import datos_y_archivo, json_requerido
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from flask import Blueprint, jsonify, request  # request.args.get("campo") lee ?campo=valor
+from app.errors import ApiError  # raise ApiError(400, "mensaje")
+# <<< FIN KIT DE IMPORTS
+
 bp = Blueprint("tareas", __name__, url_prefix="/tareas")
 
 

@@ -50,6 +50,12 @@ from app.repositories import perfil_repository, tarea_repository
 from app.services import archivo_service, cursos_service, notificacion_service
 from app.utils import enlace, entero, fecha_hora, numero, texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 NOTA_MAXIMA = 20
 # Regla configurable: ¿se acepta una entrega después de la fecha límite?
 # True  → se acepta, pero queda marcada como "fuera_de_plazo".

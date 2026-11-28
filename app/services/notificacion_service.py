@@ -60,6 +60,12 @@ from app.repositories import (dispositivo_repository, mensaje_repository, notifi
                               preferencia_repository)
 from app.utils import hora_texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 log = logging.getLogger(__name__)
 
 TODOS_LOS_ROLES = ("ALUMNO", "DOCENTE", "AUXILIAR", "PSICOLOGO", "ADMIN")

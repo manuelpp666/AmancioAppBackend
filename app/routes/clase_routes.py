@@ -39,6 +39,11 @@ from app.auth import jwt_required, usuario_actual
 from app.services import clase_service
 from app.utils import json_requerido
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from flask import Blueprint, jsonify, request  # request.args.get("campo") lee ?campo=valor
+from app.errors import ApiError  # raise ApiError(400, "mensaje")
+# <<< FIN KIT DE IMPORTS
+
 bp = Blueprint("clases", __name__, url_prefix="/clases")
 
 

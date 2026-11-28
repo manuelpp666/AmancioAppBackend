@@ -44,6 +44,12 @@ from app.repositories import academico_repository, asistencia_repository, cursos
 from app.services import academico_service, cursos_service
 from app.utils import entero, fecha, lista, texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 ESTADOS = ("P", "T", "F", "J")
 JUSTIFICADA = "J"
 SE_PUEDEN_JUSTIFICAR = ("T", "F")      # tardanza y falta

@@ -27,6 +27,12 @@ from app.repositories import clase_repository
 from app.services import cursos_service, notificacion_service
 from app.utils import enlace, fecha_hora, texto
 
+# >>> KIT DE IMPORTS (para el examen): lo que suele hacer falta. Si no se usa, no pasa nada.
+from datetime import date, datetime, timedelta  # date.today(), datetime.now(), timedelta(days=7)
+from app.errors import ApiError  # raise ApiError(400 | 403 | 404 | 409, "mensaje")
+from app.utils import enlace, entero, fecha, fecha_hora, lista, numero, texto  # validan datos["campo"] (400 si falla)
+# <<< FIN KIT DE IMPORTS
+
 
 # PISTA: _validar() ← crear(), editar()
 # PISTA: valida: tema (texto minimo=0, maximo=150, requerido=False); fecha (fecha_hora); enlace (enlace
